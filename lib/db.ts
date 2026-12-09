@@ -1,0 +1,83 @@
+import { neon } from "@neondatabase/serverless";
+
+// Vercel дээр Neon integration холбоход DATABASE_URL автоматаар нэмэгдэнэ.
+function getSql() {
+  const url = process.env.DATABASE_URL || process.env.POSTGRES_URL;
+  if (!url) throw new Error("DATABASE_URL тохируулаагүй байна (Vercel → Storage → Neon холбоно уу)");
+  return neon(url);
+}
+
+export type Order = {
+  id: string;
+  created_at: string;
+  customer_name: string;
+  phone: string;
+  email: string | null;
+  address: string | null;
+  note: string | null;
+  quantity: number;
+  unit_price: number;
+  amount: number;
+  status: "pending" | "paid" | "cancelled";
+  provider: string;
+  invoice_id: string | null;
+  payment_data: PaymentData | null;
+  paid_at: string | null;
+};
+
+export type PaymentData = {
+  qrText?: string;
+  qrImage?: string; // base64 PNG эсвэл data URL
+  payUrl?: string;
+  deeplinks?: { name: string; logo?: string; link: string }[];
+};
+
+let schemaReady: Promise<void> | null = null;
+
+// Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
+export function ensureSchema() {
+  if (!schemaReady) {
+    const sql = getSql();
+    schemaReady = (async () => {
+      await sql`
+        CREATE TABLE IF NOT EXISTS orders (
+          id TEXT PRIMARY KEY,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          customer_name TEXT NOT NULL,
+          phone TEXT NOT NULL,
+          email TEXT,
+          address TEXT,
+          note TEXT,
+          quantity INTEGER NOT NULL,
+          unit_price INTEGER NOT NULL,
+          amount INTEGER NOT NULL,
+          status TEXT NOT NULL DEFAULT 'pending',
+          provider TEXT NOT NULL,
+          invoice_id TEXT,
+          payment_data JSONB,
+          paid_at TIMESTAMPTZ
+        )`;
+      await sql`CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC)`;
+    })().catch((e) => {
+      schemaReady = null;
+      throw e;
+    });
+  }
+  return schemaReady;
+}
+
+export async function db() {
+  await ensureSchema();
+  return getSql();
+}
+
+export async function getOrder(id: string): Promise<Order | null> {
+  const sql = await db();
+  const rows = (await sql`SELECT * FROM orders WHERE id = ${id}`) as Order[];
+  return rows[0] ?? null;
+}
+
+export async function markPaid(id: string) {
+  const sql = await db();
+  await sql`UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending'`;
+}

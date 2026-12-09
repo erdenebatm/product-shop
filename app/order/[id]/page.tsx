@@ -1,0 +1,43 @@
+import { notFound } from "next/navigation";
+import QRCode from "qrcode";
+import { getOrder } from "@/lib/db";
+import { product, formatMNT } from "@/lib/config";
+import PaymentStatus from "./PaymentStatus";
+
+export const dynamic = "force-dynamic";
+
+export default async function OrderPage({ params }: { params: Promise<{ id: string }> }) {
+  const { id } = await params;
+  const order = await getOrder(id);
+  if (!order) notFound();
+
+  const pd = order.payment_data || {};
+  let qrSrc: string | null = null;
+  if (pd.qrImage) qrSrc = pd.qrImage.startsWith("data:") ? pd.qrImage : `data:image/png;base64,${pd.qrImage}`;
+  else if (pd.qrText) qrSrc = await QRCode.toDataURL(pd.qrText, { margin: 1, width: 520 });
+
+  return (
+    <main className="wrap">
+      <header className="top">
+        <a href="/" className="logo" style={{ color: "inherit" }}>{product.shopName}</a>
+      </header>
+      <section className="card pay">
+        <PaymentStatus
+          id={order.id}
+          initialStatus={order.status}
+          mock={order.provider === "mock"}
+          qrSrc={qrSrc}
+          payUrl={pd.payUrl || null}
+          deeplinks={pd.deeplinks || []}
+        >
+          <div className="summary">
+            <div><span className="muted">Бүтээгдэхүүн</span><span>{product.name} × {order.quantity}</span></div>
+            <div><span className="muted">Захиалагч</span><span>{order.customer_name}, {order.phone}</span></div>
+            <div><span className="muted">Захиалгын №</span><span>{order.id.slice(0, 8).toUpperCase()}</span></div>
+            <div><span className="muted">Нийт дүн</span><b>{formatMNT(order.amount)}</b></div>
+          </div>
+        </PaymentStatus>
+      </section>
+    </main>
+  );
+}
