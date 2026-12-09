@@ -29,7 +29,7 @@ export default function Home() {
               <li key={f}>{f}</li>
             ))}
           </ul>
-          <OrderForm price={product.price} maxQty={product.maxQty} requireAddress={product.requireAddress} />
+          <OrderForm price={product.price} maxQty={product.maxQty} />
         </section>
       </div>
 

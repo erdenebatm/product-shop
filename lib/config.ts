@@ -14,7 +14,6 @@ export const product = {
     .map((s) => s.trim())
     .filter(Boolean),
   maxQty: Number(process.env.PRODUCT_MAX_QTY || 10),
-  requireAddress: process.env.REQUIRE_ADDRESS === "1",
   shopName: process.env.SHOP_NAME || "Миний дэлгүүр",
   contactPhone: process.env.CONTACT_PHONE || "",
 };

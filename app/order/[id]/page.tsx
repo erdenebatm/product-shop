@@ -32,7 +32,8 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
         >
           <div className="summary">
             <div><span className="muted">Бүтээгдэхүүн</span><span>{product.name} × {order.quantity}</span></div>
-            <div><span className="muted">Захиалагч</span><span>{order.customer_name}, {order.phone}</span></div>
+            <div><span className="muted">Утас</span><span>{order.phone}</span></div>
+            <div><span className="muted">Хаяг</span><span style={{ textAlign: "right" }}>{order.address}</span></div>
             <div><span className="muted">Захиалгын №</span><span>{order.id.slice(0, 8).toUpperCase()}</span></div>
             <div><span className="muted">Нийт дүн</span><b>{formatMNT(order.amount)}</b></div>
           </div>

@@ -10,7 +10,7 @@ function getSql() {
 export type Order = {
   id: string;
   created_at: string;
-  customer_name: string;
+  customer_name: string | null;
   phone: string;
   email: string | null;
   address: string | null;
@@ -43,7 +43,7 @@ export function ensureSchema() {
         CREATE TABLE IF NOT EXISTS orders (
           id TEXT PRIMARY KEY,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
-          customer_name TEXT NOT NULL,
+          customer_name TEXT,
           phone TEXT NOT NULL,
           email TEXT,
           address TEXT,
@@ -57,6 +57,7 @@ export function ensureSchema() {
           payment_data JSONB,
           paid_at TIMESTAMPTZ
         )`;
+      await sql`ALTER TABLE orders ALTER COLUMN customer_name DROP NOT NULL`;
       await sql`CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC)`;
     })().catch((e) => {
       schemaReady = null;

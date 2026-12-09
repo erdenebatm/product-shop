@@ -34,8 +34,7 @@ export async function GET(req: Request) {
       (r) => `<tr class="${esc(r.status)}">
       <td>${esc(new Date(r.created_at).toLocaleString("mn-MN", { timeZone: "Asia/Ulaanbaatar" }))}</td>
       <td><b>${esc(r.status === "paid" ? "Төлсөн" : r.status === "pending" ? "Хүлээгдэж буй" : r.status)}</b></td>
-      <td>${esc(r.customer_name)}</td><td><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a></td>
-      <td>${esc(r.email)}</td><td>${esc(r.address)}</td><td>${esc(r.note)}</td>
+      <td><a href="tel:${esc(r.phone)}">${esc(r.phone)}</a></td><td>${esc(r.address)}</td>
       <td>${r.quantity}</td><td>${esc(formatMNT(r.amount))}</td><td>${esc(r.id.slice(0, 8).toUpperCase())}</td></tr>`
     )
     .join("");
@@ -48,7 +47,7 @@ tr.paid td:nth-child(2){color:#166534}tr.pending td{color:#94a3b8}.scroll{overfl
 .kpi div{background:#f1f5f9;border-radius:12px;padding:12px 16px}.kpi b{display:block;font-size:22px}</style></head><body>
 <h2>Захиалгууд</h2>
 <div class="kpi"><div>Төлсөн захиалга<b>${paid.length}</b></div><div>Орлого<b>${esc(formatMNT(revenue))}</b></div><div>Нийт оролдлого<b>${rows.length}</b></div></div>
-<div class="scroll"><table><thead><tr><th>Огноо</th><th>Төлөв</th><th>Нэр</th><th>Утас</th><th>Имэйл</th><th>Хаяг</th><th>Тэмдэглэл</th><th>Тоо</th><th>Дүн</th><th>№</th></tr></thead>
-<tbody>${tr || '<tr><td colspan="10">Захиалга алга</td></tr>'}</tbody></table></div></body></html>`;
+<div class="scroll"><table><thead><tr><th>Огноо</th><th>Төлөв</th><th>Утас</th><th>Хаяг</th><th>Тоо</th><th>Дүн</th><th>№</th></tr></thead>
+<tbody>${tr || '<tr><td colspan="7">Захиалга алга</td></tr>'}</tbody></table></div></body></html>`;
   return new Response(html, { headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" } });
 }
