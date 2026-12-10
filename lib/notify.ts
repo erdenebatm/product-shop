@@ -1,4 +1,4 @@
-import { getOrder } from "./db";
+import { db, getOrder } from "./db";
 import { formatMNT } from "./config";
 import { getShop } from "./product";
 
@@ -71,29 +71,76 @@ export async function sendAdminEmail(subject: string, rows: [string, string][], 
 const no = (id: string) => id.slice(0, 8).toUpperCase();
 const tel = (p: string) => `<a href="tel:${esc(p)}" style="color:#1456e0">${esc(p)}</a>`;
 
-/** Төлбөр төлөгдмөгц */
-export async function notifyPaid(orderId: string) {
-  const o = await getOrder(orderId);
-  if (!o) return;
-  const r = await sendAdminEmail(`🛒 Шинэ захиалга №${no(o.id)} — ${formatMNT(o.amount)}`, [
-    ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}`],
-    ["Дүн", esc(formatMNT(o.amount))],
-    ["Утас", tel(o.phone)],
-    ["Хаяг", o.address ? esc(o.address) : `<span style="color:#b42318">Хараахан оруулаагүй</span>`],
-    ["Төлөв", "Төлсөн · Хүргэх"],
-  ]);
-  if (!r.ok) console.warn("Захиалгын имэйл илгээгдсэнгүй:", r.detail);
+/** Нэг захиалгад нэг л удаа "notified" тэмдэглэнэ (зэрэг ирсэн хүсэлтүүдээс давхар имэйл явахгүй) */
+async function claim(orderId: string): Promise<boolean> {
+  const sql = await db();
+  const rows = (await sql`UPDATE orders SET notified_at = now() WHERE id = ${orderId} AND status = 'paid' AND notified_at IS NULL RETURNING id`) as { id: string }[];
+  return rows.length > 0;
 }
 
-/** Худалдан авагч хүргэлтийн хаягаа оруулмагц */
-export async function notifyAddress(orderId: string) {
+async function release(orderId: string) {
+  const sql = await db();
+  await sql`UPDATE orders SET notified_at = NULL WHERE id = ${orderId}`;
+}
+
+/**
+ * Захиалга бүрт НЭГ имэйл:
+ *  - reason "address": худалдан авагч хаягаа оруулмагц (хаягтай бүрэн мэдээлэл)
+ *  - reason "timeout": төлсөн ч 15 минутын дотор хаяг ирээгүй (захиалга алдагдахгүйн тулд)
+ * Хэрэв timeout-ийн имэйл аль хэдийн явсан бол хаяг ирэхэд л богино "хаяг ирлээ" имэйл очно.
+ */
+export async function notifyOrder(orderId: string, reason: "address" | "timeout", hadAddress = false) {
   const o = await getOrder(orderId);
-  if (!o) return;
-  const r = await sendAdminEmail(`📦 Хүргэлтийн хаяг ирлээ №${no(o.id)}`, [
-    ["Хаяг", esc(o.address || "")],
-    ["Утас", tel(o.phone)],
-    ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}`],
-    ["Дүн", esc(formatMNT(o.amount))],
-  ]);
-  if (!r.ok) console.warn("Хаягийн имэйл илгээгдсэнгүй:", r.detail);
+  if (!o || o.status !== "paid") return;
+
+  if (await claim(orderId)) {
+    const r = await sendAdminEmail(`🛒 Шинэ захиалга №${no(o.id)} — ${formatMNT(o.amount)}`, [
+      ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}`],
+      ["Дүн", esc(formatMNT(o.amount))],
+      ["Утас", tel(o.phone)],
+      ["Хаяг", o.address ? esc(o.address) : `<span style="color:#b42318">Оруулаагүй (15 мин болсон) — утсаар холбогдоно уу</span>`],
+      ["Төлөв", "Төлсөн · Хүргэх"],
+    ]);
+    if (!r.ok) {
+      console.warn("Захиалгын имэйл илгээгдсэнгүй:", r.detail);
+      await release(orderId); // дараагийн оролдлогод дахин илгээнэ
+    }
+    return;
+  }
+
+  // Хаяггүйгээр (15 мин) мэдэгдсэн захиалгад хаяг АНХ удаа ирвэл л нэмж мэдэгдэнэ.
+  // Хаяг засахад имэйл явахгүй (админд харагдана).
+  if (reason === "address" && o.address && !hadAddress) {
+    const r = await sendAdminEmail(`📦 Хүргэлтийн хаяг ирлээ №${no(o.id)}`, [
+      ["Хаяг", esc(o.address)],
+      ["Утас", tel(o.phone)],
+      ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}`],
+    ]);
+    if (!r.ok) console.warn("Хаягийн имэйл илгээгдсэнгүй:", r.detail);
+  }
+}
+
+/**
+ * Хаяг 15 минут ирээгүй төлсөн захиалгуудыг шалгаж имэйл илгээнэ.
+ * Cron-гүй тул сайтад ирсэн хүсэлтүүдээр (минутад хамгийн ихдээ нэг удаа) ажиллана.
+ */
+let lastSweep = 0;
+export async function sweepNotifications() {
+  if (!emailConfigured()) return;
+  // Нэг серверийн дотор минутад нэгээс олон удаа DB-г ч шалгахгүй
+  if (Date.now() - lastSweep < 60_000) return;
+  lastSweep = Date.now();
+  const sql = await db();
+  const claimed = (await sql`
+    INSERT INTO settings (key, value) VALUES ('notify_sweep', jsonb_build_object('at', now()))
+    ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()
+      WHERE (settings.value->>'at')::timestamptz < now() - interval '60 seconds'
+    RETURNING key`) as { key: string }[];
+  if (!claimed.length) return;
+  const due = (await sql`
+    SELECT id FROM orders
+    WHERE status = 'paid' AND notified_at IS NULL AND address IS NULL
+      AND paid_at < now() - interval '15 minutes' AND paid_at > now() - interval '3 days'
+    ORDER BY paid_at LIMIT 10`) as { id: string }[];
+  for (const r of due) await notifyOrder(r.id, "timeout");
 }

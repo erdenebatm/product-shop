@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { sweepNotifications } from "@/lib/notify";
 import crypto from "crypto";
 import { db } from "@/lib/db";
 import { getProduct } from "@/lib/product";
@@ -52,6 +53,7 @@ export async function POST(req: Request) {
     const { invoiceId, ...paymentData } = invoice;
     await sql`UPDATE orders SET invoice_id = ${invoiceId}, payment_data = ${JSON.stringify(paymentData)}::jsonb WHERE id = ${id}`;
 
+    after(() => sweepNotifications().catch(() => {}));
     return NextResponse.json({ id });
   } catch (e) {
     console.error("Захиалга үүсгэхэд алдаа:", e);

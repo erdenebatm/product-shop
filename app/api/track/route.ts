@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { sweepNotifications } from "@/lib/notify";
 import { db, type Order } from "@/lib/db";
 import { normPhone, orderState } from "@/lib/fulfillment";
 
@@ -24,6 +25,7 @@ const headers = { "Cache-Control": "no-store" };
 /** GET /api/track?phone=99112233 — утасны дугаараар захиалгууд (нэг query) */
 export async function GET(req: Request) {
   const phone = normPhone((new URL(req.url).searchParams.get("phone") || "").slice(0, 20));
+  after(() => sweepNotifications().catch(() => {}));
   if (!/^\+?\d{8,12}$/.test(phone)) return NextResponse.json({ error: "Утасны дугаар буруу байна" }, { status: 400, headers });
   const sql = await db();
   const rows = (await sql`

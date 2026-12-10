@@ -1,5 +1,4 @@
 import { neon } from "@neondatabase/serverless";
-import { after } from "next/server";
 
 // Vercel дээр Neon integration холбоход DATABASE_URL автоматаар нэмэгдэнэ.
 function getSql() {
@@ -25,6 +24,7 @@ export type Order = {
   payment_data: PaymentData | null;
   paid_at: string | null;
   shipped_at: string | null;
+  notified_at: string | null;
   delivered_at: string | null;
   product_name: string | null;
 };
@@ -39,7 +39,7 @@ export type PaymentData = {
 let schemaReady: Promise<void> | null = null;
 
 // Хүснэгтийн бүтэц өөрчлөгдөх бүрт нэмэгдүүлнэ. Таарч байвал DDL-ийг алгасна (1 query).
-const SCHEMA_VERSION = 4;
+const SCHEMA_VERSION = 5;
 
 // Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
 export function ensureSchema() {
@@ -75,6 +75,9 @@ export function ensureSchema() {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_name TEXT`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipped_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ`;
+      // Өмнө нь имэйл явсан (хуучин) төлсөн захиалгуудад дахин имэйл явуулахгүй
+      await sql`UPDATE orders SET notified_at = coalesce(paid_at, now()) WHERE status = 'paid' AND notified_at IS NULL AND paid_at < now() - interval '15 minutes'`;
       await sql`CREATE INDEX IF NOT EXISTS orders_phone_idx ON orders (phone, created_at DESC)`;
       await sql`
         CREATE TABLE IF NOT EXISTS settings (
@@ -111,15 +114,12 @@ export async function getOrder(id: string): Promise<Order | null> {
   return rows[0] ?? null;
 }
 
-/** Захиалгыг төлсөн болгоно. Яг энэ дуудлагаар pending → paid болсон бол (нэг л удаа) админд имэйл илгээнэ. */
+/**
+ * Захиалгыг төлсөн болгоно. Имэйлийг энд ИЛГЭЭХГҮЙ: худалдан авагч хаягаа оруулмагц
+ * бүх мэдээлэлтэй нэг имэйл очно (хаяг 15 минут ирэхгүй бол notify sweep илгээнэ).
+ */
 export async function markPaid(id: string): Promise<boolean> {
   const sql = await db();
   const rows = (await sql`UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING id`) as { id: string }[];
-  if (!rows.length) return false;
-  // Хариуг хүлээлгэхгүйгээр, хариу илгээсний дараа имэйл явуулна
-  after(async () => {
-    const { notifyPaid } = await import("./notify");
-    await notifyPaid(id);
-  });
-  return true;
+  return rows.length > 0;
 }

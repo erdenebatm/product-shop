@@ -1,4 +1,6 @@
 import Link from "next/link";
+import { after } from "next/server";
+import { sweepNotifications } from "@/lib/notify";
 import type { Metadata } from "next";
 import { db, type Order } from "@/lib/db";
 import { formatMNT } from "@/lib/config";
@@ -18,6 +20,7 @@ type Stats = {
 
 export default async function Dashboard() {
   await requireAdmin();
+  after(() => sweepNotifications().catch(() => {}));
   const sql = await db();
   const [statsRows, recent, product] = await Promise.all([
     sql`

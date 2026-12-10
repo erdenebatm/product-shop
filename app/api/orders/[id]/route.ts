@@ -1,4 +1,5 @@
-import { NextResponse } from "next/server";
+import { NextResponse, after } from "next/server";
+import { sweepNotifications } from "@/lib/notify";
 import { getOrder, markPaid } from "@/lib/db";
 import { getProvider } from "@/lib/payments";
 import { orderState } from "@/lib/fulfillment";
@@ -22,6 +23,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       console.error("Төлөв шалгахад алдаа:", e);
     }
   }
+  after(() => sweepNotifications().catch((e) => console.error("notify sweep:", e)));
   return NextResponse.json({
     status,
     state: orderState({ ...order, status }),

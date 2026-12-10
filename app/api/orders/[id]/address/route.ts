@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { after } from "next/server";
 import { db, getOrder } from "@/lib/db";
-import { notifyAddress } from "@/lib/notify";
+import { notifyOrder } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -25,6 +25,7 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     WHERE id = ${id} AND status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL
       AND address IS DISTINCT FROM ${address}
     RETURNING id`) as { id: string }[];
-  if (rows.length) after(() => notifyAddress(id));
+  const hadAddress = !!order.address;
+  if (rows.length) after(() => notifyOrder(id, "address", hadAddress));
   return NextResponse.json({ ok: true });
 }
