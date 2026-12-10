@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
+import { after } from "next/server";
 import { db, getOrder } from "@/lib/db";
+import { notifyAddress } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 
@@ -18,6 +20,11 @@ export async function POST(req: Request, { params }: { params: Promise<{ id: str
     return NextResponse.json({ error: "Захиалга хүргэлтэнд гарсан тул хаяг өөрчлөх боломжгүй. Бидэнтэй холбогдоно уу." }, { status: 409 });
 
   const sql = await db();
-  await sql`UPDATE orders SET address = ${address} WHERE id = ${id} AND status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL`;
+  const rows = (await sql`
+    UPDATE orders SET address = ${address}
+    WHERE id = ${id} AND status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL
+      AND address IS DISTINCT FROM ${address}
+    RETURNING id`) as { id: string }[];
+  if (rows.length) after(() => notifyAddress(id));
   return NextResponse.json({ ok: true });
 }

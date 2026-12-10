@@ -9,6 +9,7 @@ import { MAX_MEDIA, getProduct, getShop, isBlobUrl, type Media, type Product } f
 import { endSession, passwordMatches, requireAdmin, startSession } from "@/lib/admin-auth";
 import { getProvider } from "@/lib/payments";
 import { minupayHealth } from "@/lib/payments/minu";
+import { sendAdminEmail } from "@/lib/notify";
 
 const str = (f: FormData, k: string, max = 2000) => String(f.get(k) ?? "").trim().slice(0, max);
 
@@ -99,6 +100,11 @@ export async function saveShop(form: FormData) {
     ...cur,
     shopName: str(form, "shopName", 80) || cur.shopName,
     contactPhone: str(form, "contactPhone", 30),
+    notifyEmail: str(form, "notifyEmail", 300)
+      .split(/[,\s]+/)
+      .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
+      .slice(0, 5)
+      .join(", "),
   });
   revalidatePath("/", "layout");
   redirect("/admin/settings?m=saved");
@@ -121,6 +127,12 @@ export async function setFulfillment(form: FormData) {
       WHERE id = ${id}`;
   revalidatePath("/admin", "layout");
   redirect(back.startsWith("/admin") ? back : "/admin/orders");
+}
+
+export async function testEmail() {
+  await requireAdmin();
+  const r = await sendAdminEmail("✅ Туршилтын имэйл", [["Мэдэгдэл", "Шинэ захиалга ирэхэд ийм имэйл очно."]]);
+  redirect("/admin/settings?mail=" + encodeURIComponent((r.ok ? "ok:" : "err:") + r.detail));
 }
 
 export async function testPayment() {

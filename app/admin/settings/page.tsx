@@ -3,16 +3,19 @@ import { requireAdmin } from "@/lib/admin-auth";
 import { getShop } from "@/lib/product";
 import { getProvider } from "@/lib/payments";
 import { AdminShell, Panel } from "@/components/admin/ui";
-import { saveShop, testPayment } from "../actions";
+import { saveShop, testEmail, testPayment } from "../actions";
+import { emailConfigured } from "@/lib/notify";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Тохиргоо — Админ", robots: { index: false } };
 
 const PROVIDER_LABEL: Record<string, string> = { minu: "MinuPay", qpay: "QPay", mock: "Туршилтын горим" };
 
-export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ m?: string; t?: string }> }) {
+export default async function SettingsPage({ searchParams }: { searchParams: Promise<{ m?: string; t?: string; mail?: string }> }) {
   await requireAdmin();
-  const { m, t } = await searchParams;
+  const { m, t, mail } = await searchParams;
+  const mailRes = mail ? { ok: mail.startsWith("ok:"), text: mail.replace(/^(ok|err):/, "") } : null;
+  const hasKey = emailConfigured();
   const shop = await getShop();
   const provider = getProvider().name;
   const test = t ? { ok: t.startsWith("ok:"), text: t.replace(/^(ok|err):/, "") } : null;
@@ -31,8 +34,27 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <span>Холбоо барих утас <small>(сайтын дээд буланд)</small></span>
               <input name="contactPhone" defaultValue={shop.contactPhone} inputMode="tel" maxLength={30} className="adm-input" />
             </label>
+            <label className="adm-field">
+              <span>Мэдэгдэл авах имэйл <small>(шинэ захиалга ирэхэд; хэд хэдийг таслалаар)</small></span>
+              <input name="notifyEmail" type="text" inputMode="email" defaultValue={shop.notifyEmail} placeholder="name@gmail.com" className="adm-input" />
+            </label>
             <div><button className="adm-btn">Хадгалах</button></div>
           </form>
+        </Panel>
+
+        <Panel title="Имэйл мэдэгдэл">
+          <div className="adm-kv">
+            <div><span>Resend түлхүүр</span><b>{hasKey ? "Тохируулсан" : "Байхгүй"}</b></div>
+            <div><span>Хүлээн авагч</span><b>{shop.notifyEmail || "—"}</b></div>
+          </div>
+          {!hasKey && (
+            <p className="adm-flash err">Vercel дээр RESEND_API_KEY нэмж redeploy хийснээр имэйл илгээгдэнэ.</p>
+          )}
+          {mailRes && <p className={`adm-flash ${mailRes.ok ? "ok" : "err"}`}>{mailRes.text}</p>}
+          <form action={testEmail}>
+            <button className="adm-btn ghost" disabled={!hasKey || !shop.notifyEmail}>Туршилтын имэйл илгээх</button>
+          </form>
+          <p className="adm-muted small">Төлбөр төлөгдмөгц болон худалдан авагч хаягаа оруулмагц имэйл очно.</p>
         </Panel>
 
         <Panel title="Төлбөр">

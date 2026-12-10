@@ -1,4 +1,5 @@
 import { neon } from "@neondatabase/serverless";
+import { after } from "next/server";
 
 // Vercel дээр Neon integration холбоход DATABASE_URL автоматаар нэмэгдэнэ.
 function getSql() {
@@ -110,7 +111,15 @@ export async function getOrder(id: string): Promise<Order | null> {
   return rows[0] ?? null;
 }
 
-export async function markPaid(id: string) {
+/** Захиалгыг төлсөн болгоно. Яг энэ дуудлагаар pending → paid болсон бол (нэг л удаа) админд имэйл илгээнэ. */
+export async function markPaid(id: string): Promise<boolean> {
   const sql = await db();
-  await sql`UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending'`;
+  const rows = (await sql`UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING id`) as { id: string }[];
+  if (!rows.length) return false;
+  // Хариуг хүлээлгэхгүйгээр, хариу илгээсний дараа имэйл явуулна
+  after(async () => {
+    const { notifyPaid } = await import("./notify");
+    await notifyPaid(id);
+  });
+  return true;
 }

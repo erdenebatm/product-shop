@@ -19,7 +19,7 @@ export type Product = {
   active: boolean;
 };
 
-export type Shop = { shopName: string; contactPhone: string };
+export type Shop = { shopName: string; contactPhone: string; notifyEmail: string };
 
 const defaults: Product = {
   name: envProduct.name,
@@ -55,7 +55,7 @@ export const getShop = cache(async (): Promise<Shop> => {
     const saved = await getSetting<Partial<Shop>>("shop");
     return { ...envShop, ...(saved || {}) };
   } catch {
-    return envShop;
+    return { ...envShop };
   }
 });
 
