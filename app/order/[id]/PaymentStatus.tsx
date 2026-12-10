@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import AddressForm from "./AddressForm";
 
 type Props = {
@@ -69,7 +70,7 @@ export default function PaymentStatus({ id, initialStatus, mock, qrSrc, payUrl, 
         <h1>Захиалга баталгаажлаа</h1>
         <p className="status-line">{stateLabel}</p>
         {children}
-        <a className="btn ghost" href="/track">Захиалгын төлөв шалгах</a>
+        <Link className="btn ghost" href="/track">Захиалгын төлөв шалгах</Link>
         <a className="btn ghost" href="/" style={{ marginTop: 8 }}>Нүүр хуудас</a>
       </>
     );

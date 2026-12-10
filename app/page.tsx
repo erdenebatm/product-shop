@@ -4,6 +4,7 @@ export const revalidate = 600;
 
 import { formatMNT } from "@/lib/config";
 import { getProduct, getShop, mediaView, productImage } from "@/lib/product";
+import Link from "next/link";
 import Gallery from "./Gallery";
 import NoSave from "./NoSave";
 import OrderForm from "./OrderForm";
@@ -20,7 +21,7 @@ export default async function Home() {
       <header className="top">
         <span className="logo">{shop.shopName}</span>
         <nav className="top-links">
-          <a href="/track">Захиалга шалгах</a>
+          <Link href="/track" prefetch>Захиалга шалгах</Link>
           {shop.contactPhone && <a href={`tel:${shop.contactPhone}`}>☎ {shop.contactPhone}</a>}
         </nav>
       </header>

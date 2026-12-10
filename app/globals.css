@@ -290,3 +290,17 @@ textarea.adm-input { resize: vertical; line-height: 1.5; }
 /* ── Админ: хүргэлтийн төлөв ── */
 .adm-badge.shipped { background: #e8eefc; color: #1456e0; }
 .adm-badge.noaddr { background: #fef2f2; color: #b42318; }
+
+/* ── Зөөлөн хөдөлгөөн: ачаалж буй байдал ── */
+.fade-in { animation: fadeUp .28s ease both; }
+@keyframes fadeUp { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+.dim { opacity: .55; transition: opacity .15s; }
+.spin { display: inline-block; width: 18px; height: 18px; border-radius: 50%; border: 2.5px solid rgba(255,255,255,.4); border-top-color: #fff; animation: spin .7s linear infinite; vertical-align: middle; }
+@keyframes spin { to { transform: rotate(360deg); } }
+.track-form .btn { min-width: 96px; }
+.sk { display: grid; gap: 10px; }
+.sk-line, .sk-bar { border-radius: 8px; background: linear-gradient(90deg, #eef1f5 25%, #e2e7ee 50%, #eef1f5 75%); background-size: 200% 100%; animation: shimmer 1.1s infinite linear; }
+.sk-line { height: 14px; } .sk-line.w40 { width: 40%; } .sk-line.w70 { width: 70%; }
+.sk-bar { height: 6px; margin-top: 8px; }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .fade-in, .sk-line, .sk-bar, .spin { animation: none; } }
