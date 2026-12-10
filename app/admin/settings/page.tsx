@@ -38,6 +38,10 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
               <span>Мэдэгдэл авах имэйл <small>(шинэ захиалга ирэхэд; хэд хэдийг таслалаар)</small></span>
               <input name="notifyEmail" type="text" inputMode="email" defaultValue={shop.notifyEmail} placeholder="name@gmail.com" className="adm-input" />
             </label>
+            <label className="adm-field">
+              <span>Илгээгч имэйл <small>(Resend-д баталгаажсан домэйн, жишээ нь noreply@mydata.mn)</small></span>
+              <input name="emailFrom" type="text" inputMode="email" defaultValue={shop.emailFrom} placeholder="noreply@mydata.mn" className="adm-input" />
+            </label>
             <div><button className="adm-btn">Хадгалах</button></div>
           </form>
         </Panel>
@@ -46,6 +50,7 @@ export default async function SettingsPage({ searchParams }: { searchParams: Pro
           <div className="adm-kv">
             <div><span>Resend түлхүүр</span><b>{hasKey ? "Тохируулсан" : "Байхгүй"}</b></div>
             <div><span>Хүлээн авагч</span><b>{shop.notifyEmail || "—"}</b></div>
+            <div><span>Илгээгч</span><b>{process.env.EMAIL_FROM || shop.emailFrom || "onboarding@resend.dev"}</b></div>
           </div>
           {!hasKey && (
             <p className="adm-flash err">Vercel дээр RESEND_API_KEY нэмж redeploy хийснээр имэйл илгээгдэнэ.</p>

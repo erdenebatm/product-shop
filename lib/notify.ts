@@ -13,6 +13,14 @@ const siteUrl = () =>
   (process.env.APP_URL ||
     (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "")).replace(/\/$/, "");
 
+/** Илгээгч: EMAIL_FROM env > Тохиргоо дахь хаяг (жишээ нь noreply@mydata.mn) > onboarding@resend.dev */
+function senderFor(shop: { shopName: string; emailFrom?: string }) {
+  if (process.env.EMAIL_FROM) return process.env.EMAIL_FROM;
+  const name = shop.shopName.replace(/[<>"]/g, "");
+  const addr = (shop.emailFrom || "").trim();
+  return /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(addr) ? `${name} <${addr}>` : `${name} <onboarding@resend.dev>`;
+}
+
 export function emailConfigured() {
   return !!process.env.RESEND_API_KEY;
 }
@@ -44,7 +52,7 @@ export async function sendAdminEmail(subject: string, rows: [string, string][], 
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        from: process.env.EMAIL_FROM || `${shop.shopName.replace(/[<>"]/g, "")} <onboarding@resend.dev>`,
+        from: senderFor(shop),
         to,
         subject,
         html,

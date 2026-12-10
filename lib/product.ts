@@ -19,7 +19,7 @@ export type Product = {
   active: boolean;
 };
 
-export type Shop = { shopName: string; contactPhone: string; notifyEmail: string };
+export type Shop = { shopName: string; contactPhone: string; notifyEmail: string; emailFrom: string };
 
 const defaults: Product = {
   name: envProduct.name,

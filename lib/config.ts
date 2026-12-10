@@ -19,6 +19,7 @@ export const envShop = {
   shopName: process.env.SHOP_NAME || "Миний дэлгүүр",
   contactPhone: process.env.CONTACT_PHONE || "",
   notifyEmail: process.env.ADMIN_EMAIL || "",
+  emailFrom: "",
 };
 
 export function formatMNT(n: number) {

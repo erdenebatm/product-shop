@@ -105,6 +105,7 @@ export async function saveShop(form: FormData) {
       .filter((e) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(e))
       .slice(0, 5)
       .join(", "),
+    emailFrom: /^[^\s@<>]+@[^\s@<>]+\.[^\s@<>]+$/.test(str(form, "emailFrom", 120)) ? str(form, "emailFrom", 120) : "",
   });
   revalidatePath("/", "layout");
   redirect("/admin/settings?m=saved");
