@@ -23,8 +23,8 @@ Next.js + Neon (Postgres) + Vercel. Хэрэглэгч нэг хуудсан д�
 5. Сайтаа нээж туршилтын захиалга хийнэ (`PAYMENT_PROVIDER=mock`), `/admin` дээр харагдаж байгаа эсэхийг шалгана.
 
 ## Жинхэнэ төлбөр асаах
-- **MinuPay:** `lib/payments/minu.ts`-д MinuPay API-ийн нэхэмжлэх үүсгэх ба төлөлт шалгах дуудлагыг нэмээд
-  `PAYMENT_PROVIDER=minu` болгоно.
+- **MinuPay (mydata.mn-тэй ижил):** `MINUPAY_USERNAME`, `MINUPAY_PASSWORD`, `MINUPAY_MERCHANT_CODE`-ийг
+  тохируулахад автоматаар асна (`PAYMENT_PROVIDER` заах шаардлагагүй).
 - **QPay:** `QPAY_USERNAME`, `QPAY_PASSWORD`, `QPAY_INVOICE_CODE`-ийг тохируулаад `PAYMENT_PROVIDER=qpay`.
 
-⚠️ Жинхэнэ борлуулалт эхлэхээс өмнө `PAYMENT_PROVIDER`-ийг `mock`-оос заавал сольж, redeploy хийнэ үү.
+⚠️ `PAYMENT_PROVIDER=mock` гэж тохируулсан бол жинхэнэ борлуулалтын өмнө устгаж эсвэл сольж, redeploy хийнэ үү.

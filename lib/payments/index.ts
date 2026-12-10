@@ -1,6 +1,6 @@
 import type { PaymentProvider } from "./types";
 import { mockProvider } from "./mock";
-import { minuProvider } from "./minu";
+import { minuProvider, isMinupayConfigured } from "./minu";
 import { qpayProvider } from "./qpay";
 import crypto from "crypto";
 
@@ -11,7 +11,8 @@ const providers: Record<string, PaymentProvider> = {
 };
 
 export function getProvider(name?: string): PaymentProvider {
-  const key = (name || process.env.PAYMENT_PROVIDER || "mock").toLowerCase();
+  // PAYMENT_PROVIDER заагаагүй бол: MinuPay-ийн нэвтрэх мэдээлэл байвал minu, үгүй бол туршилтын mock
+  const key = (name || process.env.PAYMENT_PROVIDER || (isMinupayConfigured() ? "minu" : "mock")).toLowerCase();
   const p = providers[key];
   if (!p) throw new Error(`Тодорхойгүй PAYMENT_PROVIDER: ${key}`);
   return p;
