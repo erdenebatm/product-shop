@@ -61,7 +61,8 @@ export async function sendAdminEmail(subject: string, rows: [string, string][], 
       cache: "no-store",
     });
     if (!r.ok) return { ok: false, detail: `Resend ${r.status}: ${(await r.text()).slice(0, 200)}` };
-    return { ok: true, detail: `Илгээлээ: ${to.join(", ")}` };
+    const j = (await r.json().catch(() => ({}))) as { id?: string };
+    return { ok: true, detail: `Resend хүлээн авлаа → ${to.join(", ")}${j.id ? ` · id: ${j.id}` : ""}` };
   } catch (e) {
     return { ok: false, detail: String(e instanceof Error ? e.message : e).slice(0, 200) };
   }
