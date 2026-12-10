@@ -1,6 +1,9 @@
 import { cache } from "react";
 import { envProduct, envShop } from "./config";
 import { getSetting } from "./settings";
+import { ytThumb, type Media } from "./media";
+
+export * from "./media";
 
 export type Product = {
   name: string;
@@ -10,7 +13,9 @@ export type Product = {
   oldPrice: number | null;
   features: string[];
   maxQty: number;
+  /** Хуучин хувилбарын ганц зураг (media руу автоматаар шилжинэ) */
   imageId: string | null;
+  media: Media[];
   active: boolean;
 };
 
@@ -25,14 +30,20 @@ const defaults: Product = {
   features: envProduct.features,
   maxQty: envProduct.maxQty,
   imageId: null,
+  media: [],
   active: true,
 };
+
+function normalize(p: Product): Product {
+  const media = Array.isArray(p.media) && p.media.length ? p.media : p.imageId ? [{ type: "image" as const, id: p.imageId }] : [];
+  return { ...p, media, imageId: null };
+}
 
 /** Админаас хадгалсан бүтээгдэхүүн (байхгүй бол env-ийн анхдагч утга). Нэг хүсэлтэд нэг л удаа уншина. */
 export const getProduct = cache(async (): Promise<Product> => {
   try {
     const saved = await getSetting<Partial<Product>>("product");
-    return { ...defaults, ...(saved || {}) };
+    return normalize({ ...defaults, ...(saved || {}) });
   } catch (e) {
     console.error("Бүтээгдэхүүн уншихад алдаа:", e);
     return defaults;
@@ -48,7 +59,12 @@ export const getShop = cache(async (): Promise<Shop> => {
   }
 });
 
+/** Үндсэн (OG, самбарын) зураг: эхний зураг, байхгүй бол YouTube-ийн зураг, эсвэл анхдагч */
 export function productImage(p: Product) {
-  if (p.imageId) return `/api/images/${p.imageId}`;
+  const img = p.media.find((m) => m.type === "image");
+  if (img && img.type === "image") return `/api/images/${img.id}`;
+  const yt = p.media.find((m) => m.type === "youtube");
+  if (yt && yt.type === "youtube") return ytThumb(yt.id);
   return envProduct.imageUrl || "/product.svg";
 }
+

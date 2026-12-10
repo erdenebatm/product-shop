@@ -1,11 +1,15 @@
 export const dynamic = "force-dynamic";
 
 import { formatMNT } from "@/lib/config";
-import { getProduct, getShop, productImage } from "@/lib/product";
+import { getProduct, getShop, mediaView, productImage } from "@/lib/product";
+import Gallery from "./Gallery";
 import OrderForm from "./OrderForm";
 
 export default async function Home() {
   const [product, shop] = await Promise.all([getProduct(), getShop()]);
+  const media = product.media.length
+    ? product.media.map(mediaView)
+    : [{ kind: "image" as const, src: productImage(product), thumb: productImage(product) }];
 
   return (
     <main className="wrap">
@@ -16,8 +20,7 @@ export default async function Home() {
 
       <div className="grid">
         <section>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img className="hero-img" src={productImage(product)} alt={product.name} />
+          <Gallery items={media} alt={product.name} />
         </section>
 
         <section className="card" id="order">

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { setSetting } from "@/lib/settings";
-import { getShop, type Product } from "@/lib/product";
+import { del } from "@vercel/blob";
+import { MAX_MEDIA, getProduct, getShop, isBlobUrl, type Media, type Product } from "@/lib/product";
 import { endSession, passwordMatches, requireAdmin, startSession } from "@/lib/admin-auth";
 import { getProvider } from "@/lib/payments";
 import { minupayHealth } from "@/lib/payments/minu";
@@ -39,7 +40,8 @@ export async function saveProduct(form: FormData) {
   if (oldPrice !== null && (!Number.isFinite(oldPrice) || oldPrice < 0))
     redirect("/admin/product?e=" + encodeURIComponent("Хуучин үнэ буруу байна"));
 
-  const imageId = str(form, "imageId", 64) || null;
+  const media = parseMedia(str(form, "media", 20000));
+  const prev = await getProduct();
   const next: Product = {
     name,
     tagline: str(form, "tagline", 200),
@@ -52,18 +54,42 @@ export async function saveProduct(form: FormData) {
       .filter(Boolean)
       .slice(0, 12),
     maxQty: Number.isFinite(maxQty) ? Math.min(Math.max(maxQty, 1), 999) : 10,
-    imageId,
+    imageId: null,
+    media,
     active: form.get("active") === "on",
   };
   await setSetting("product", next);
 
-  // Ашиглагдахгүй болсон зургуудыг цэвэрлэнэ (нэг бүтээгдэхүүн — нэг зураг)
+  // Ашиглагдахгүй болсон зураг, бичлэгийг цэвэрлэнэ
   const sql = await db();
-  if (imageId) await sql`DELETE FROM images WHERE id <> ${imageId}`;
+  const ids = media.flatMap((m) => (m.type === "image" ? [m.id] : []));
+  if (ids.length) await sql`DELETE FROM images WHERE NOT (id = ANY(${ids}))`;
   else await sql`DELETE FROM images`;
+  const keep = new Set(media.flatMap((m) => (m.type === "video" ? [m.url] : [])));
+  const gone = prev.media.flatMap((m) => (m.type === "video" && !keep.has(m.url) ? [m.url] : []));
+  if (gone.length && process.env.BLOB_READ_WRITE_TOKEN) {
+    await del(gone).catch((e) => console.error("Blob устгахад алдаа:", e));
+  }
 
   revalidatePath("/", "layout");
   redirect("/admin/product?m=saved");
+}
+
+function parseMedia(raw: string): Media[] {
+  let arr: unknown;
+  try {
+    arr = JSON.parse(raw || "[]");
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(arr)) return [];
+  const out: Media[] = [];
+  for (const m of arr as Record<string, unknown>[]) {
+    if (m?.type === "image" && typeof m.id === "string" && /^[a-f0-9]{32}$/.test(m.id)) out.push({ type: "image", id: m.id });
+    else if (m?.type === "video" && typeof m.url === "string" && isBlobUrl(m.url)) out.push({ type: "video", url: m.url });
+    else if (m?.type === "youtube" && typeof m.id === "string" && /^[\w-]{11}$/.test(m.id)) out.push({ type: "youtube", id: m.id });
+  }
+  return out.slice(0, MAX_MEDIA);
 }
 
 export async function saveShop(form: FormData) {
