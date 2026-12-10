@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Image from "next/image";
 import type { MediaView } from "@/lib/media";
 
 /** Бүтээгдэхүүний зураг/бичлэг: утсан дээр хуруугаар шударч, компьютер дээр сум/жижиг зургаар солино */
@@ -44,11 +45,19 @@ export default function Gallery({ items, alt }: { items: MediaView[]; alt: strin
           {items.map((m, k) => (
             <div className="gal-slide" key={m.src + k}>
               {m.kind === "image" && (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={m.src} alt={k === 0 ? alt : ""} loading={k === 0 ? "eager" : "lazy"} draggable={false} />
+                <Image
+                  src={m.src}
+                  alt={k === 0 ? alt : ""}
+                  fill
+                  sizes="(min-width: 1040px) 540px, (min-width: 860px) 52vw, 100vw"
+                  priority={k === 0}
+                  unoptimized={!m.src.startsWith("/api/images/")}
+                  draggable={false}
+                />
               )}
               {m.kind === "video" && (
-                <video src={`${m.src}#t=0.1`} data-idx={k} controls playsInline preload="metadata" />
+                // Эхний слайд биш бол бичлэгийг харах хүртэл татахгүй
+                <video src={`${m.src}#t=0.1`} data-idx={k} controls playsInline preload={k === 0 || k === i ? "metadata" : "none"} />
               )}
               {m.kind === "youtube" && (
                 <iframe src={m.src} title="Бичлэг" loading="lazy" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
@@ -72,11 +81,13 @@ export default function Gallery({ items, alt }: { items: MediaView[]; alt: strin
         <div className="gal-thumbs">
           {items.map((m, k) => (
             <button type="button" key={m.src + k} className={k === i ? "on" : undefined} onClick={() => go(k)} aria-label={`${k + 1}-р зураг`}>
-              {m.kind === "video" ? (
-                <video src={`${m.src}#t=0.1`} muted playsInline preload="metadata" />
-              ) : (
+              {m.kind === "image" ? (
+                <Image src={m.thumb} alt="" width={64} height={64} sizes="64px" />
+              ) : m.kind === "youtube" ? (
                 // eslint-disable-next-line @next/next/no-img-element
                 <img src={m.thumb} alt="" loading="lazy" />
+              ) : (
+                <span className="gal-vthumb" />
               )}
               {m.kind !== "image" && <span className="gal-play">▶</span>}
             </button>

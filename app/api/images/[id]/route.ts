@@ -13,6 +13,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       "Content-Type": rows[0].mime,
       // Зураг бүр шинэ id-тай тул үүрд кэшлэж болно
       "Cache-Control": "public, max-age=31536000, immutable",
+      "CDN-Cache-Control": "public, s-maxage=31536000, immutable",
     },
   });
 }

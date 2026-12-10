@@ -36,11 +36,20 @@ export type PaymentData = {
 
 let schemaReady: Promise<void> | null = null;
 
+// Хүснэгтийн бүтэц өөрчлөгдөх бүрт нэмэгдүүлнэ. Таарч байвал DDL-ийг алгасна (1 query).
+const SCHEMA_VERSION = 3;
+
 // Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
 export function ensureSchema() {
   if (!schemaReady) {
     const sql = getSql();
     schemaReady = (async () => {
+      try {
+        const r = (await sql`SELECT value FROM settings WHERE key = 'schema_version'`) as { value: number }[];
+        if (Number(r[0]?.value) >= SCHEMA_VERSION) return;
+      } catch {
+        // settings хүснэгт хараахан байхгүй — доор үүснэ
+      }
       await sql`
         CREATE TABLE IF NOT EXISTS orders (
           id TEXT PRIMARY KEY,
@@ -76,6 +85,9 @@ export function ensureSchema() {
           data TEXT NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
+      await sql`
+        INSERT INTO settings (key, value) VALUES ('schema_version', ${JSON.stringify(SCHEMA_VERSION)}::jsonb)
+        ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
     })().catch((e) => {
       schemaReady = null;
       throw e;

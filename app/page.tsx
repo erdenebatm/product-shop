@@ -1,4 +1,6 @@
-export const dynamic = "force-dynamic";
+// Нүүр хуудсыг урьдчилан бэлдэж CDN-ээс шууд өгнө. Админд хадгалахад тэр даруй шинэчлэгдэнэ
+// (revalidatePath), мөн 10 минут тутам автоматаар шалгана.
+export const revalidate = 600;
 
 import { formatMNT } from "@/lib/config";
 import { getProduct, getShop, mediaView, productImage } from "@/lib/product";
