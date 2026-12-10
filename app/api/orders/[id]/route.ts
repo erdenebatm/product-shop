@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { getOrder, markPaid } from "@/lib/db";
 import { getProvider } from "@/lib/payments";
+import { orderState } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
 
@@ -21,5 +22,9 @@ export async function GET(_req: Request, { params }: { params: Promise<{ id: str
       console.error("Төлөв шалгахад алдаа:", e);
     }
   }
-  return NextResponse.json({ status });
+  return NextResponse.json({
+    status,
+    state: orderState({ ...order, status }),
+    hasAddress: !!order.address,
+  });
 }

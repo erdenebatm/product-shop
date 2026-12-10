@@ -104,14 +104,21 @@ export async function saveShop(form: FormData) {
   redirect("/admin/settings?m=saved");
 }
 
-export async function setDelivered(form: FormData) {
+/** Хүргэлтийн алхам: ship = хүргэлтэнд гаргах, deliver = хүргэсэн, undo = нэг алхам буцаах */
+export async function setFulfillment(form: FormData) {
   await requireAdmin();
   const id = str(form, "id", 64);
-  const on = form.get("on") === "1";
+  const step = str(form, "step", 10);
   const back = str(form, "back", 300) || "/admin/orders";
   const sql = await db();
-  if (on) await sql`UPDATE orders SET delivered_at = now() WHERE id = ${id} AND status = 'paid'`;
-  else await sql`UPDATE orders SET delivered_at = NULL WHERE id = ${id}`;
+  if (step === "ship") await sql`UPDATE orders SET shipped_at = now() WHERE id = ${id} AND status = 'paid' AND shipped_at IS NULL`;
+  else if (step === "deliver")
+    await sql`UPDATE orders SET delivered_at = now(), shipped_at = coalesce(shipped_at, now()) WHERE id = ${id} AND status = 'paid'`;
+  else if (step === "undo")
+    await sql`UPDATE orders SET
+        delivered_at = NULL,
+        shipped_at = CASE WHEN delivered_at IS NULL THEN NULL ELSE shipped_at END
+      WHERE id = ${id}`;
   revalidatePath("/admin", "layout");
   redirect(back.startsWith("/admin") ? back : "/admin/orders");
 }

@@ -4,6 +4,7 @@ import { db } from "@/lib/db";
 import { getProduct } from "@/lib/product";
 import { getProvider, callbackToken } from "@/lib/payments";
 import { baseUrl } from "@/lib/url";
+import { normPhone } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
 
@@ -17,14 +18,13 @@ export async function POST(req: Request) {
     return NextResponse.json({ error: "Буруу хүсэлт" }, { status: 400 });
   }
 
-  const phone = clean(body.phone, 20).replace(/[\s-]/g, "");
-  const address = clean(body.address, 500);
+  // Хаягийг төлбөр амжилттай болсны дараа асууна (/api/orders/[id]/address)
+  const phone = normPhone(clean(body.phone, 20));
   const quantity = Math.floor(Number(body.quantity));
   const product = await getProduct();
   if (!product.active) return NextResponse.json({ error: "Одоогоор захиалга авахгүй байна" }, { status: 400 });
 
   if (!/^\+?\d{8,12}$/.test(phone)) return NextResponse.json({ error: "Утасны дугаар буруу байна" }, { status: 400 });
-  if (address.length < 5) return NextResponse.json({ error: "Хүргэлтийн хаягаа оруулна уу" }, { status: 400 });
   if (!Number.isFinite(quantity) || quantity < 1 || quantity > product.maxQty)
     return NextResponse.json({ error: `Тоо ширхэг 1-${product.maxQty} байна` }, { status: 400 });
 
@@ -37,8 +37,8 @@ export async function POST(req: Request) {
   try {
     const sql = await db();
     await sql`
-      INSERT INTO orders (id, phone, address, quantity, unit_price, amount, provider, product_name)
-      VALUES (${id}, ${phone}, ${address}, ${quantity}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name})`;
+      INSERT INTO orders (id, phone, quantity, unit_price, amount, provider, product_name)
+      VALUES (${id}, ${phone}, ${quantity}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name})`;
 
     const base = baseUrl(req);
     const invoice = await provider.createInvoice({

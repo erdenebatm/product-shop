@@ -5,14 +5,15 @@ import { formatMNT } from "@/lib/config";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getProduct, productImage } from "@/lib/product";
 import { AdminShell, Card, Panel, StatusBadge, dt, orderState } from "@/components/admin/ui";
-import { DeliverButton } from "@/components/admin/DeliverButton";
+import { FulfillButtons } from "@/components/admin/FulfillButtons";
+import { NoAddress } from "@/components/admin/ui";
 
 export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Хянах самбар — Админ", robots: { index: false } };
 
 type Stats = {
   today_rev: number; today_n: number; month_rev: number; total_rev: number;
-  paid_n: number; to_deliver: number; pending_n: number; units: number;
+  paid_n: number; to_deliver: number; shipping: number; no_addr: number; pending_n: number; units: number;
 };
 
 export default async function Dashboard() {
@@ -28,11 +29,13 @@ export default async function Dashboard() {
         coalesce(sum(amount) FILTER (WHERE status = 'paid' AND paid_at >= b.m), 0)::int AS month_rev,
         coalesce(sum(amount) FILTER (WHERE status = 'paid'), 0)::int AS total_rev,
         count(*) FILTER (WHERE status = 'paid')::int AS paid_n,
-        count(*) FILTER (WHERE status = 'paid' AND delivered_at IS NULL)::int AS to_deliver,
+        count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL)::int AS to_deliver,
+        count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)::int AS shipping,
+        count(*) FILTER (WHERE status = 'paid' AND address IS NULL AND delivered_at IS NULL)::int AS no_addr,
         count(*) FILTER (WHERE status = 'pending' AND created_at > now() - interval '24 hours')::int AS pending_n,
         coalesce(sum(quantity) FILTER (WHERE status = 'paid'), 0)::int AS units
       FROM orders, b`,
-    sql`SELECT * FROM orders WHERE status = 'paid' ORDER BY (delivered_at IS NULL) DESC, paid_at DESC LIMIT 8`,
+    sql`SELECT * FROM orders WHERE status = 'paid' ORDER BY (delivered_at IS NULL) DESC, (shipped_at IS NULL) DESC, paid_at DESC LIMIT 8`,
     getProduct(),
   ]);
   const s = (statsRows as Stats[])[0];
@@ -45,7 +48,7 @@ export default async function Dashboard() {
         <Card label="Энэ сарын орлого" value={formatMNT(s.month_rev)} />
         <Card label="Нийт орлого" value={formatMNT(s.total_rev)} sub={`${s.paid_n} захиалга · ${s.units} ширхэг`} />
         <Card label="Хүргэх хүлээгдэж буй" value={s.to_deliver} tone={s.to_deliver > 0 ? "warn" : undefined}
-          sub={<Link href="/admin/orders?f=deliver">Харах →</Link>} />
+          sub={<>{s.shipping > 0 && `${s.shipping} хүргэлтэнд · `}{s.no_addr > 0 && `${s.no_addr} хаяггүй · `}<Link href="/admin/orders?f=deliver">Харах →</Link></>} />
       </div>
 
       <div className="adm-split">
@@ -61,10 +64,10 @@ export default async function Dashboard() {
                       <a href={`tel:${o.phone}`} className="adm-strong">{o.phone}</a>
                       <StatusBadge state={orderState(o)} />
                     </div>
-                    <div className="adm-muted adm-clip">{o.address}</div>
+                    <div className="adm-muted adm-clip">{o.address || <NoAddress />}</div>
                     <div className="adm-muted small">{dt(o.paid_at)} · {o.quantity} ш · {formatMNT(o.amount)}</div>
                   </div>
-                  <DeliverButton id={o.id} delivered={!!o.delivered_at} back="/admin" />
+                  <FulfillButtons id={o.id} state={orderState(o)} back="/admin" />
                 </div>
               ))}
             </div>

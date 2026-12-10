@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 import { logout } from "@/app/admin/actions";
 import { getShop } from "@/lib/product";
 import { Icon, type IconName } from "./Icon";
+import { ADMIN_LABEL, type OrderState } from "@/lib/fulfillment";
 
 export type AdminSection = "dashboard" | "orders" | "product" | "settings";
 
@@ -116,22 +117,14 @@ export function Panel({ title, action, children }: { title?: string; action?: Re
   );
 }
 
-export type OrderState = "pending" | "paid" | "delivered" | "cancelled";
-
-export function orderState(o: { status: string; delivered_at: string | null }): OrderState {
-  if (o.status === "paid") return o.delivered_at ? "delivered" : "paid";
-  return o.status === "pending" ? "pending" : "cancelled";
-}
-
-const BADGE: Record<OrderState, string> = {
-  pending: "Төлбөр хүлээж буй",
-  paid: "Хүргэх",
-  delivered: "Хүргэсэн",
-  cancelled: "Цуцалсан",
-};
+export { orderState } from "@/lib/fulfillment";
 
 export function StatusBadge({ state }: { state: OrderState }) {
-  return <span className={`adm-badge ${state}`}>{BADGE[state]}</span>;
+  return <span className={`adm-badge ${state}`}>{ADMIN_LABEL[state]}</span>;
+}
+
+export function NoAddress() {
+  return <span className="adm-badge noaddr">Хаяг оруулаагүй</span>;
 }
 
 export const dt = (s: string | null) =>

@@ -4,7 +4,8 @@ import { db, type Order } from "@/lib/db";
 import { formatMNT } from "@/lib/config";
 import { requireAdmin } from "@/lib/admin-auth";
 import { AdminShell, StatusBadge, dt, orderState } from "@/components/admin/ui";
-import { DeliverButton } from "@/components/admin/DeliverButton";
+import { FulfillButtons } from "@/components/admin/FulfillButtons";
+import { NoAddress } from "@/components/admin/ui";
 import { Icon } from "@/components/admin/Icon";
 
 export const dynamic = "force-dynamic";
@@ -13,6 +14,7 @@ export const metadata: Metadata = { title: "Захиалгууд — Админ"
 const FILTERS = [
   { key: "paid", label: "Төлсөн" },
   { key: "deliver", label: "Хүргэх" },
+  { key: "shipped", label: "Хүргэлтэнд" },
   { key: "delivered", label: "Хүргэсэн" },
   { key: "pending", label: "Төлбөр хүлээж буй" },
   { key: "all", label: "Бүгд" },
@@ -31,10 +33,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     SELECT * FROM orders
     WHERE (${f} = 'all'
         OR (${f} = 'paid' AND status = 'paid')
-        OR (${f} = 'deliver' AND status = 'paid' AND delivered_at IS NULL)
+        OR (${f} = 'deliver' AND status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL)
+        OR (${f} = 'shipped' AND status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)
         OR (${f} = 'delivered' AND status = 'paid' AND delivered_at IS NOT NULL)
         OR (${f} = 'pending' AND status = 'pending'))
-      AND (${q} = '' OR phone LIKE ${like} OR address ILIKE ${like} OR id LIKE ${idLike})
+      AND (${q} = '' OR phone LIKE ${like} OR coalesce(address, '') ILIKE ${like} OR id LIKE ${idLike})
     ORDER BY created_at DESC
     LIMIT 300`) as Order[];
 
@@ -79,11 +82,11 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <td className="nowrap">{dt(o.created_at)}</td>
                     <td className="mono">{o.id.slice(0, 8).toUpperCase()}</td>
                     <td className="nowrap"><a href={`tel:${o.phone}`} className="adm-strong">{o.phone}</a></td>
-                    <td className="addr">{o.address}</td>
+                    <td className="addr">{o.address || <NoAddress />}</td>
                     <td>{o.quantity}</td>
                     <td className="nowrap adm-strong">{formatMNT(o.amount)}</td>
                     <td><StatusBadge state={st} /></td>
-                    <td>{(st === "paid" || st === "delivered") && <DeliverButton id={o.id} delivered={st === "delivered"} back={back} />}</td>
+                    <td><FulfillButtons id={o.id} state={st} back={back} /></td>
                   </tr>
                 );
               })}

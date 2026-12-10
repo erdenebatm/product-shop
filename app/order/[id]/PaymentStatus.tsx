@@ -1,6 +1,8 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import AddressForm from "./AddressForm";
 
 type Props = {
   id: string;
@@ -9,11 +11,19 @@ type Props = {
   qrSrc: string | null;
   payUrl: string | null;
   deeplinks: { name: string; logo?: string; link: string }[];
+  hasAddress: boolean;
+  stateLabel: string;
   children: React.ReactNode;
 };
 
-export default function PaymentStatus({ id, initialStatus, mock, qrSrc, payUrl, deeplinks, children }: Props) {
+export default function PaymentStatus({ id, initialStatus, mock, qrSrc, payUrl, deeplinks, hasAddress, stateLabel, children }: Props) {
+  const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
+
+  // Төлбөр төлөгдмөгц серверээс шинэ мэдээлэл (хураангуй) татна
+  useEffect(() => {
+    if (status === "paid" && initialStatus !== "paid") router.refresh();
+  }, [status, initialStatus, router]);
 
   useEffect(() => {
     if (status !== "pending") return;
@@ -40,14 +50,27 @@ export default function PaymentStatus({ id, initialStatus, mock, qrSrc, payUrl, 
     setStatus("paid");
   }
 
-  if (status === "paid") {
+  if (status === "paid" && !hasAddress) {
     return (
       <>
         <div className="success-icon">✅</div>
         <h1>Төлбөр амжилттай</h1>
-        <p className="muted">Захиалга баталгаажлаа. Бид тантай удахгүй холбогдоно.</p>
+        <p className="muted">Одоо хүргэлтийн хаягаа оруулна уу. Хаяг ирсний дараа захиалгыг хүргэлтэнд гаргана.</p>
+        <AddressForm id={id} />
         {children}
-        <a className="btn ghost" href="/">Нүүр хуудас</a>
+      </>
+    );
+  }
+
+  if (status === "paid") {
+    return (
+      <>
+        <div className="success-icon">✅</div>
+        <h1>Захиалга баталгаажлаа</h1>
+        <p className="status-line">{stateLabel}</p>
+        {children}
+        <a className="btn ghost" href="/track">Захиалгын төлөв шалгах</a>
+        <a className="btn ghost" href="/" style={{ marginTop: 8 }}>Нүүр хуудас</a>
       </>
     );
   }

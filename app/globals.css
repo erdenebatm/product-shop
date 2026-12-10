@@ -181,6 +181,7 @@ footer { text-align: center; color: var(--muted); font-size: 13px; padding: 32px
 .adm-btn.ghost:hover, .adm-btn-sm.ghost:hover { background: var(--a-surface); }
 .adm-btn-sm { padding: 7px 12px; font-size: 12px; border-radius: 10px; white-space: nowrap; }
 .adm-row { display: flex; gap: 8px; flex-wrap: wrap; }
+.adm-row.nowrap { flex-wrap: nowrap; }
 
 .adm-form-grid { display: grid; gap: 16px; }
 @media (min-width: 1024px) { .adm-form-grid { grid-template-columns: 360px 1fr; align-items: start; } }
@@ -250,3 +251,42 @@ textarea.adm-input { resize: vertical; line-height: 1.5; }
 .adm-media-add { display: flex; gap: 8px; flex-wrap: wrap; margin-top: 12px; }
 .adm-yt { display: flex; gap: 8px; margin-top: 8px; }
 .adm-yt .adm-input { font-size: 14px; }
+
+/* ── Зураг хадгалахаас сэргийлэх ── */
+.nosave img, .nosave video { -webkit-touch-callout: none; -webkit-user-drag: none; user-select: none; }
+.nosave .gal, .nosave .hero-img { -webkit-user-select: none; user-select: none; }
+
+/* ── Толгой хэсгийн холбоос, захиалгын форм ── */
+.top-links { display: flex; gap: 14px; align-items: center; }
+.top-links a { font-size: 14px; color: var(--muted); text-decoration: none; font-weight: 600; }
+.top-links a:first-child { color: var(--brand); }
+.hint { margin: 0; font-size: 13px; color: var(--muted); }
+.addr-form { display: grid; gap: 10px; text-align: left; margin: 16px 0 4px; }
+.addr-form label { display: grid; gap: 6px; font-weight: 700; font-size: 14px; }
+.status-line { display: inline-block; margin: 4px 0 8px; padding: 8px 14px; border-radius: 999px; background: #e8eefc; color: var(--brand); font-weight: 700; font-size: 14px; }
+
+/* ── Захиалга шалгах ── */
+.narrow { max-width: 620px; }
+.track-form { display: flex; gap: 8px; }
+.track-form input { flex: 1; font: inherit; font-size: 17px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.track-form .btn { width: auto; padding: 12px 20px; }
+.track-list { display: grid; gap: 12px; margin-top: 16px; }
+.track-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 8px 12px; flex-wrap: wrap; }
+.track-head b, .my-order b { white-space: nowrap; }
+.track-head .muted { font-size: 13px; margin-top: 2px; }
+.pill { flex: none; padding: 5px 10px; border-radius: 999px; font-size: 12px; font-weight: 800; background: #f1f5f9; color: var(--muted); white-space: nowrap; }
+.pill.paid { background: #e8eefc; color: var(--brand); }
+.pill.shipped { background: #fff4e5; color: #b54708; }
+.pill.delivered { background: #ecfdf3; color: #067647; }
+.steps { list-style: none; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; padding: 0; margin: 14px 0 0; counter-reset: s; }
+.steps li { position: relative; padding-top: 12px; font-size: 12px; font-weight: 600; color: #98a2b3; text-align: center; }
+.steps li::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 5px; border-radius: 99px; background: #e5e7eb; }
+.steps li.done { color: var(--ink); }
+.steps li.done::before { background: var(--brand); }
+.warn-note { margin: 12px 0 0; padding: 10px 12px; border-radius: 10px; background: #fef2f2; color: #b42318; font-size: 13px; font-weight: 600; }
+.my-orders { display: grid; gap: 8px; }
+.my-order { display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; color: var(--ink); text-decoration: none; }
+
+/* ── Админ: хүргэлтийн төлөв ── */
+.adm-badge.shipped { background: #e8eefc; color: #1456e0; }
+.adm-badge.noaddr { background: #fef2f2; color: #b42318; }

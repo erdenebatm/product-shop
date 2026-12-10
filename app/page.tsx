@@ -5,6 +5,7 @@ export const revalidate = 600;
 import { formatMNT } from "@/lib/config";
 import { getProduct, getShop, mediaView, productImage } from "@/lib/product";
 import Gallery from "./Gallery";
+import NoSave from "./NoSave";
 import OrderForm from "./OrderForm";
 
 export default async function Home() {
@@ -15,9 +16,13 @@ export default async function Home() {
 
   return (
     <main className="wrap">
+      <NoSave />
       <header className="top">
         <span className="logo">{shop.shopName}</span>
-        {shop.contactPhone && <a href={`tel:${shop.contactPhone}`}>☎ {shop.contactPhone}</a>}
+        <nav className="top-links">
+          <a href="/track">Захиалга шалгах</a>
+          {shop.contactPhone && <a href={`tel:${shop.contactPhone}`}>☎ {shop.contactPhone}</a>}
+        </nav>
       </header>
 
       <div className="grid">

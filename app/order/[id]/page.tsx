@@ -4,6 +4,8 @@ import { getOrder } from "@/lib/db";
 import { formatMNT } from "@/lib/config";
 import { getProduct, getShop } from "@/lib/product";
 import PaymentStatus from "./PaymentStatus";
+import NoSave from "@/app/NoSave";
+import { CUSTOMER_LABEL, orderState } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
 
@@ -20,6 +22,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
 
   return (
     <main className="wrap">
+      <NoSave />
       <header className="top">
         <a href="/" className="logo" style={{ color: "inherit" }}>{shop.shopName}</a>
       </header>
@@ -31,11 +34,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           qrSrc={qrSrc}
           payUrl={pd.payUrl || null}
           deeplinks={pd.deeplinks || []}
+          hasAddress={!!order.address}
+          stateLabel={CUSTOMER_LABEL[orderState(order)]}
         >
           <div className="summary">
             <div><span className="muted">Бүтээгдэхүүн</span><span>{order.product_name || product.name} × {order.quantity}</span></div>
             <div><span className="muted">Утас</span><span>{order.phone}</span></div>
-            <div><span className="muted">Хаяг</span><span style={{ textAlign: "right" }}>{order.address}</span></div>
+            {order.address && <div><span className="muted">Хаяг</span><span style={{ textAlign: "right" }}>{order.address}</span></div>}
             <div><span className="muted">Захиалгын №</span><span>{order.id.slice(0, 8).toUpperCase()}</span></div>
             <div><span className="muted">Нийт дүн</span><b>{formatMNT(order.amount)}</b></div>
           </div>

@@ -57,7 +57,8 @@ export default function Gallery({ items, alt }: { items: MediaView[]; alt: strin
               )}
               {m.kind === "video" && (
                 // Эхний слайд биш бол бичлэгийг харах хүртэл татахгүй
-                <video src={`${m.src}#t=0.1`} data-idx={k} controls playsInline preload={k === 0 || k === i ? "metadata" : "none"} />
+                <video src={`${m.src}#t=0.1`} data-idx={k} controls playsInline preload={k === 0 || k === i ? "metadata" : "none"}
+                  controlsList="nodownload noplaybackrate" disablePictureInPicture onContextMenu={(e) => e.preventDefault()} />
               )}
               {m.kind === "youtube" && (
                 <iframe src={m.src} title="Бичлэг" loading="lazy" allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture" allowFullScreen />
