@@ -89,6 +89,17 @@ async function authed<T>(path: string, body: unknown): Promise<MinuResponse<T>> 
   }
 }
 
+/** Админы тохиргоо хуудсанд: MinuPay-д нэвтэрч чадаж буйг шалгана (нэхэмжлэх үүсгэхгүй). */
+export async function minupayHealth(): Promise<{ ok: boolean; detail: string }> {
+  if (!isMinupayConfigured()) return { ok: false, detail: "MINUPAY_* хувьсагч дутуу байна" };
+  try {
+    await token(true);
+    return { ok: true, detail: "MinuPay-д амжилттай нэвтэрлээ" };
+  } catch (e) {
+    return { ok: false, detail: String(e instanceof Error ? e.message : e).slice(0, 200) };
+  }
+}
+
 const usable = (d: MinuDeeplink) =>
   d.enableFlag === "1" && !!d.deeplinkLink && !/qPay_QRcode=\s*(null|undefined)?\s*$/i.test(d.deeplinkLink);
 

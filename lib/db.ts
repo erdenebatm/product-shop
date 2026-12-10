@@ -23,6 +23,8 @@ export type Order = {
   invoice_id: string | null;
   payment_data: PaymentData | null;
   paid_at: string | null;
+  delivered_at: string | null;
+  product_name: string | null;
 };
 
 export type PaymentData = {
@@ -59,6 +61,21 @@ export function ensureSchema() {
         )`;
       await sql`ALTER TABLE orders ALTER COLUMN customer_name DROP NOT NULL`;
       await sql`CREATE INDEX IF NOT EXISTS orders_created_idx ON orders (created_at DESC)`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS delivered_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_name TEXT`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS settings (
+          key TEXT PRIMARY KEY,
+          value JSONB NOT NULL,
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`
+        CREATE TABLE IF NOT EXISTS images (
+          id TEXT PRIMARY KEY,
+          mime TEXT NOT NULL,
+          data TEXT NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
     })().catch((e) => {
       schemaReady = null;
       throw e;

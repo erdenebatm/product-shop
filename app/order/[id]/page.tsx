@@ -1,7 +1,8 @@
 import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { getOrder } from "@/lib/db";
-import { product, formatMNT } from "@/lib/config";
+import { formatMNT } from "@/lib/config";
+import { getProduct, getShop } from "@/lib/product";
 import PaymentStatus from "./PaymentStatus";
 
 export const dynamic = "force-dynamic";
@@ -10,6 +11,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const order = await getOrder(id);
   if (!order) notFound();
+  const [product, shop] = await Promise.all([getProduct(), getShop()]);
 
   const pd = order.payment_data || {};
   let qrSrc: string | null = null;
@@ -19,7 +21,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   return (
     <main className="wrap">
       <header className="top">
-        <a href="/" className="logo" style={{ color: "inherit" }}>{product.shopName}</a>
+        <a href="/" className="logo" style={{ color: "inherit" }}>{shop.shopName}</a>
       </header>
       <section className="card pay">
         <PaymentStatus
@@ -31,7 +33,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           deeplinks={pd.deeplinks || []}
         >
           <div className="summary">
-            <div><span className="muted">Бүтээгдэхүүн</span><span>{product.name} × {order.quantity}</span></div>
+            <div><span className="muted">Бүтээгдэхүүн</span><span>{order.product_name || product.name} × {order.quantity}</span></div>
             <div><span className="muted">Утас</span><span>{order.phone}</span></div>
             <div><span className="muted">Хаяг</span><span style={{ textAlign: "right" }}>{order.address}</span></div>
             <div><span className="muted">Захиалгын №</span><span>{order.id.slice(0, 8).toUpperCase()}</span></div>
