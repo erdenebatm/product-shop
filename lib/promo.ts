@@ -16,3 +16,12 @@ export function untilNextFree(qty: number, p: Promo) {
 }
 
 export const promoLabel = (p: Promo) => `${p.buy}+${p.free}`;
+
+/**
+ * Нэг захиалгын бодит дээд тоо. Урамшуулал асаалттай бол дор хаяж урамшууллын тоо (2+1 бол 2)
+ * байна — эс бөгөөс худалдан авагч урамшуулалд хамрагдах боломжгүй.
+ */
+export function effectiveMaxQty(maxQty: number, p: Promo) {
+  const m = Number.isFinite(maxQty) && maxQty >= 1 ? Math.floor(maxQty) : 10;
+  return promoActive(p) ? Math.max(m, p.buy) : m;
+}

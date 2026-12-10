@@ -6,7 +6,7 @@ import { getProduct } from "@/lib/product";
 import { getProvider, callbackToken } from "@/lib/payments";
 import { baseUrl } from "@/lib/url";
 import { normPhone } from "@/lib/fulfillment";
-import { freeUnits } from "@/lib/promo";
+import { effectiveMaxQty, freeUnits } from "@/lib/promo";
 
 export const dynamic = "force-dynamic";
 
@@ -27,8 +27,9 @@ export async function POST(req: Request) {
   if (!product.active) return NextResponse.json({ error: "Одоогоор захиалга авахгүй байна" }, { status: 400 });
 
   if (!/^\+?\d{8,12}$/.test(phone)) return NextResponse.json({ error: "Утасны дугаар буруу байна" }, { status: 400 });
-  if (!Number.isFinite(quantity) || quantity < 1 || quantity > product.maxQty)
-    return NextResponse.json({ error: `Тоо ширхэг 1-${product.maxQty} байна` }, { status: 400 });
+  const maxQty = effectiveMaxQty(product.maxQty, { buy: product.promoBuy, free: product.promoFree });
+  if (!Number.isFinite(quantity) || quantity < 1 || quantity > maxQty)
+    return NextResponse.json({ error: `Тоо ширхэг 1-${maxQty} байна` }, { status: 400 });
 
   // Үнийг үргэлж серверт тооцно — хэрэглэгчээс ирсэн үнэд итгэхгүй.
   const unitPrice = product.price;

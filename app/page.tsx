@@ -7,7 +7,7 @@ import { getProduct, getShop, mediaView, productImage } from "@/lib/product";
 import Link from "next/link";
 import Gallery from "./Gallery";
 import NoSave from "./NoSave";
-import { promoActive, promoLabel } from "@/lib/promo";
+import { effectiveMaxQty, promoActive } from "@/lib/promo";
 import OrderForm from "./OrderForm";
 
 export default async function Home() {
@@ -37,8 +37,12 @@ export default async function Home() {
           <h1>{product.name}</h1>
           {product.tagline && <p className="tagline">{product.tagline}</p>}
           {promoActive(promo) && (
-            <div className="promo-badge">
-              <b>{promoLabel(promo)}</b> урамшуулал · {promo.buy} авбал {promo.free} үнэгүй
+            <div className="promo">
+              <span className="promo-icon" aria-hidden="true">🎁</span>
+              <span className="promo-text">
+                <b>{promo.buy} авбал {promo.free} нь үнэгүй</b>
+                <small>Захиалахад автоматаар тооцогдоно</small>
+              </span>
             </div>
           )}
           <div className="price">
@@ -53,7 +57,7 @@ export default async function Home() {
             </ul>
           )}
           {product.active ? (
-            <OrderForm price={product.price} maxQty={product.maxQty} promo={promo} />
+            <OrderForm price={product.price} maxQty={effectiveMaxQty(product.maxQty, promo)} promo={promo} />
           ) : (
             <p className="soldout">Одоогоор захиалга авахгүй байна. Удахгүй дахин нээгдэнэ.</p>
           )}

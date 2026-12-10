@@ -29,6 +29,7 @@ export default function OrderForm({
   const [text, setText] = useState("1");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [limitMsg, setLimitMsg] = useState(false);
 
   const setQ = (n: number) => {
     const v = Math.max(1, Math.min(maxQty, Number.isFinite(n) ? Math.floor(n) : 1));
@@ -77,15 +78,17 @@ export default function OrderForm({
       <div className="field">
         <span className="field-label">Тоо ширхэг</span>
         <div className="qty">
-          <button type="button" onClick={() => setQ(qty - 1)} disabled={qty <= 1} aria-label="Хасах">−</button>
+          <button type="button" onClick={() => { setLimitMsg(false); setQ(qty - 1); }} disabled={qty <= 1} aria-label="Хасах">−</button>
           <input value={text} inputMode="numeric" pattern="[0-9]*" onChange={(e) => onType(e.target.value)}
             onBlur={() => setQ(parseInt(text, 10) || 1)} onFocus={(e) => e.target.select()} aria-label="Тоо ширхэг" />
-          <button type="button" onClick={() => setQ(qty + 1)} disabled={qty >= maxQty} aria-label="Нэмэх">+</button>
+          <button type="button" onClick={() => { if (qty >= maxQty) setLimitMsg(true); else { setLimitMsg(false); setQ(qty + 1); } }}
+            className={qty >= maxQty ? "at-max" : undefined} aria-label="Нэмэх">+</button>
           {free > 0 && <span className="free-chip">🎁 +{free} үнэгүй</span>}
         </div>
+        {limitMsg && <p className="limit-msg">Нэг захиалгад хамгийн ихдээ {maxQty} ширхэг авах боломжтой.</p>}
         {promoActive(promo) && need > 0 && qty + need <= maxQty && (
           <button type="button" className="promo-nudge" onClick={() => setQ(qty + need)}>
-            Дахиад {need} нэмбэл <b>+{promo.free} үнэгүй</b> авна →
+            🎁 Дахиад {need} нэмбэл <b>{promo.free} нь үнэгүй</b>
           </button>
         )}
       </div>

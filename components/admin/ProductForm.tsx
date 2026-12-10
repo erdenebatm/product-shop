@@ -72,6 +72,9 @@ export function ProductForm({ product, blobEnabled }: { product: Product; blobEn
             <label className="adm-field">
               <span>Нэг захиалгын дээд тоо <small>(төлбөртэй ширхэг)</small></span>
               <input name="maxQty" defaultValue={product.maxQty} inputMode="numeric" className="adm-input" />
+              {promoOn && product.maxQty < (product.promoBuy || 2) && (
+                <small style={{ color: "#b54708" }}>Урамшууллын тооноос бага тул сайт дээр {product.promoBuy || 2} хүртэл зөвшөөрнө.</small>
+              )}
             </label>
             <label className="adm-check">
               <input type="checkbox" name="active" defaultChecked={product.active} />
