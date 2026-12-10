@@ -17,6 +17,9 @@ export type Product = {
   imageId: string | null;
   media: Media[];
   active: boolean;
+  /** Урамшуулал: promoBuy авбал promoFree үнэгүй (0 = унтраасан) */
+  promoBuy: number;
+  promoFree: number;
 };
 
 export type Shop = { shopName: string; contactPhone: string; notifyEmail: string; emailFrom: string };
@@ -32,6 +35,8 @@ const defaults: Product = {
   imageId: null,
   media: [],
   active: true,
+  promoBuy: 2,
+  promoFree: 1,
 };
 
 function normalize(p: Product): Product {

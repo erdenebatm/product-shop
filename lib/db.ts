@@ -16,6 +16,8 @@ export type Order = {
   address: string | null;
   note: string | null;
   quantity: number;
+  /** Урамшууллаар үнэгүй өгөх ширхэг */
+  free_qty: number;
   unit_price: number;
   amount: number;
   status: "pending" | "paid" | "cancelled";
@@ -39,7 +41,7 @@ export type PaymentData = {
 let schemaReady: Promise<void> | null = null;
 
 // Хүснэгтийн бүтэц өөрчлөгдөх бүрт нэмэгдүүлнэ. Таарч байвал DDL-ийг алгасна (1 query).
-const SCHEMA_VERSION = 5;
+const SCHEMA_VERSION = 6;
 
 // Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
 export function ensureSchema() {
@@ -76,6 +78,7 @@ export function ensureSchema() {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_name TEXT`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipped_at TIMESTAMPTZ`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS free_qty INTEGER NOT NULL DEFAULT 0`;
       // Өмнө нь имэйл явсан (хуучин) төлсөн захиалгуудад дахин имэйл явуулахгүй
       await sql`UPDATE orders SET notified_at = coalesce(paid_at, now()) WHERE status = 'paid' AND notified_at IS NULL AND paid_at < now() - interval '15 minutes'`;
       await sql`CREATE INDEX IF NOT EXISTS orders_phone_idx ON orders (phone, created_at DESC)`;

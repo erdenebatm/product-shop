@@ -36,7 +36,7 @@ export default async function Dashboard() {
         count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)::int AS shipping,
         count(*) FILTER (WHERE status = 'paid' AND address IS NULL AND delivered_at IS NULL)::int AS no_addr,
         count(*) FILTER (WHERE status = 'pending' AND created_at > now() - interval '24 hours')::int AS pending_n,
-        coalesce(sum(quantity) FILTER (WHERE status = 'paid'), 0)::int AS units
+        coalesce(sum(quantity + free_qty) FILTER (WHERE status = 'paid'), 0)::int AS units
       FROM orders, b`,
     sql`SELECT * FROM orders WHERE status = 'paid' ORDER BY (delivered_at IS NULL) DESC, (shipped_at IS NULL) DESC, paid_at DESC LIMIT 8`,
     getProduct(),
@@ -68,7 +68,7 @@ export default async function Dashboard() {
                       <StatusBadge state={orderState(o)} />
                     </div>
                     <div className="adm-muted adm-clip">{o.address || <NoAddress />}</div>
-                    <div className="adm-muted small">{dt(o.paid_at)} · {o.quantity} ш · {formatMNT(o.amount)}</div>
+                    <div className="adm-muted small">{dt(o.paid_at)} · {o.quantity} ш{o.free_qty > 0 ? ` +${o.free_qty} үнэгүй` : ""} · {formatMNT(o.amount)}</div>
                   </div>
                   <FulfillButtons id={o.id} state={orderState(o)} back="/admin" />
                 </div>

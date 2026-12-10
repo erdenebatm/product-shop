@@ -58,6 +58,9 @@ export async function saveProduct(form: FormData) {
     imageId: null,
     media,
     active: form.get("active") === "on",
+    ...(form.get("promoOn") === "on"
+      ? { promoBuy: clampInt(str(form, "promoBuy"), 1, 99, 2), promoFree: clampInt(str(form, "promoFree"), 1, 99, 1) }
+      : { promoBuy: 0, promoFree: 0 }),
   };
   await setSetting("product", next);
 
@@ -74,6 +77,11 @@ export async function saveProduct(form: FormData) {
 
   revalidatePath("/", "layout");
   redirect("/admin/product?m=saved");
+}
+
+function clampInt(v: string, min: number, max: number, dflt: number) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) && n >= min ? Math.min(n, max) : dflt;
 }
 
 function parseMedia(raw: string): Media[] {

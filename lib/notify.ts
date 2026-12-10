@@ -95,7 +95,7 @@ export async function notifyOrder(orderId: string, reason: "address" | "timeout"
 
   if (await claim(orderId)) {
     const r = await sendAdminEmail(`🛒 Шинэ захиалга №${no(o.id)} — ${formatMNT(o.amount)}`, [
-      ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}`],
+      ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}${o.free_qty ? ` <b style="color:#067647">+${o.free_qty} үнэгүй</b> (нийт ${o.quantity + o.free_qty})` : ""}`],
       ["Дүн", esc(formatMNT(o.amount))],
       ["Утас", tel(o.phone)],
       ["Хаяг", o.address ? esc(o.address) : `<span style="color:#b42318">Оруулаагүй (15 мин болсон) — утсаар холбогдоно уу</span>`],
@@ -114,7 +114,7 @@ export async function notifyOrder(orderId: string, reason: "address" | "timeout"
     const r = await sendAdminEmail(`📦 Хүргэлтийн хаяг ирлээ №${no(o.id)}`, [
       ["Хаяг", esc(o.address)],
       ["Утас", tel(o.phone)],
-      ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}`],
+      ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}${o.free_qty ? ` <b style="color:#067647">+${o.free_qty} үнэгүй</b> (нийт ${o.quantity + o.free_qty})` : ""}`],
     ]);
     if (!r.ok) console.warn("Хаягийн имэйл илгээгдсэнгүй:", r.detail);
   }

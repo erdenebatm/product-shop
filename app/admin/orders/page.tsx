@@ -83,7 +83,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
                     <td className="mono">{o.id.slice(0, 8).toUpperCase()}</td>
                     <td className="nowrap"><a href={`tel:${o.phone}`} className="adm-strong">{o.phone}</a></td>
                     <td className="addr">{o.address || <NoAddress />}</td>
-                    <td>{o.quantity}</td>
+                    <td className="nowrap">{o.quantity}{o.free_qty > 0 && <span className="adm-free">+{o.free_qty}</span>}</td>
                     <td className="nowrap adm-strong">{formatMNT(o.amount)}</td>
                     <td><StatusBadge state={st} /></td>
                     <td><FulfillButtons id={o.id} state={st} back={back} /></td>

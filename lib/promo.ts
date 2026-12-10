@@ -1,0 +1,18 @@
+// "N авбал M үнэгүй" урамшуулал (сервер ба браузерт хоёуланд)
+export type Promo = { buy: number; free: number };
+
+export const promoActive = (p: Promo) => p.buy >= 1 && p.free >= 1;
+
+/** Төлбөртэй тоо ширхэгт ногдох үнэгүй ширхэг: 2+1 бол 2→1, 3→1, 4→2 */
+export function freeUnits(qty: number, p: Promo) {
+  return promoActive(p) ? Math.floor(qty / p.buy) * p.free : 0;
+}
+
+/** Дахиад хэдийг нэмбэл дараагийн үнэгүй ширхэг гарах вэ */
+export function untilNextFree(qty: number, p: Promo) {
+  if (!promoActive(p)) return 0;
+  const r = qty % p.buy;
+  return r === 0 ? 0 : p.buy - r;
+}
+
+export const promoLabel = (p: Promo) => `${p.buy}+${p.free}`;

@@ -13,6 +13,7 @@ function SaveButton() {
 
 export function ProductForm({ product, blobEnabled }: { product: Product; blobEnabled: boolean }) {
   const [price, setPrice] = useState(String(product.price));
+  const [promoOn, setPromoOn] = useState(product.promoBuy > 0 && product.promoFree > 0);
   const p = Number(price.replace(/[\s,]/g, ""));
 
   return (
@@ -53,9 +54,23 @@ export function ProductForm({ product, blobEnabled }: { product: Product; blobEn
             <span>Давуу талууд <small>(мөр бүрт нэг)</small></span>
             <textarea name="features" defaultValue={product.features.join("\n")} rows={4} className="adm-input" />
           </label>
+          <div className="adm-promo">
+            <label className="adm-check" style={{ alignSelf: "start" }}>
+              <input type="checkbox" name="promoOn" checked={promoOn} onChange={(e) => setPromoOn(e.target.checked)} />
+              <span>Урамшуулал<small>Тодорхой тоо авбал үнэгүй нэмж өгнө</small></span>
+            </label>
+            {promoOn && (
+              <div className="adm-promo-row">
+                <input name="promoBuy" defaultValue={product.promoBuy || 2} inputMode="numeric" className="adm-input" aria-label="Авах тоо" />
+                <span>авбал</span>
+                <input name="promoFree" defaultValue={product.promoFree || 1} inputMode="numeric" className="adm-input" aria-label="Үнэгүй тоо" />
+                <span>үнэгүй</span>
+              </div>
+            )}
+          </div>
           <div className="adm-two">
             <label className="adm-field">
-              <span>Нэг захиалгын дээд тоо</span>
+              <span>Нэг захиалгын дээд тоо <small>(төлбөртэй ширхэг)</small></span>
               <input name="maxQty" defaultValue={product.maxQty} inputMode="numeric" className="adm-input" />
             </label>
             <label className="adm-check">

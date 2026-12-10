@@ -6,12 +6,18 @@ import { CUSTOMER_LABEL, STEPS, stepIndex, type OrderState } from "@/lib/fulfill
 
 type Row = {
   id: string; no: string; createdAt: string; product: string | null;
-  quantity: number; amount: number; state: OrderState; hasAddress: boolean;
+  quantity: number; free: number; amount: number; state: OrderState; hasAddress: boolean;
 };
 
 const fmt = (n: number) => new Intl.NumberFormat("mn-MN").format(n) + "₮";
-const dt = (s: string) =>
-  new Date(s).toLocaleString("mn-MN", { timeZone: "Asia/Ulaanbaatar", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit" });
+// Браузерын хэлнээс үл хамааран "12/10 23:45" (Улаанбаатарын цагаар)
+const dt = (s: string) => {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Ulaanbaatar", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
+      .formatToParts(new Date(s)).map((x) => [x.type, x.value])
+  );
+  return `${p.month}/${p.day} ${p.hour}:${p.minute}`;
+};
 
 function Steps({ state }: { state: OrderState }) {
   const si = stepIndex(state);
@@ -95,7 +101,7 @@ export default function TrackClient({ contactPhone }: { contactPhone: string }) 
                 <div className="track-head">
                   <div>
                     <b>№ {o.no}</b>
-                    <div className="muted">{dt(o.createdAt)} · {o.product} × {o.quantity} · {fmt(o.amount)}</div>
+                    <div className="muted">{dt(o.createdAt)} · {o.product} × {o.quantity}{o.free > 0 ? ` (+${o.free} үнэгүй)` : ""} · {fmt(o.amount)}</div>
                   </div>
                   <span className={`pill ${o.state}`}>{CUSTOMER_LABEL[o.state]}</span>
                 </div>

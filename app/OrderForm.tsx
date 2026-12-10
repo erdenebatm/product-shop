@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { freeUnits, promoActive, untilNextFree, type Promo } from "@/lib/promo";
 
 // Энэ төхөөрөмж дээр хийсэн захиалгуудыг санана ("Захиалга шалгах" хуудсанд холбоостой харагдана)
 function rememberOrder(id: string) {
@@ -16,16 +17,32 @@ const fmt = (n: number) => new Intl.NumberFormat("mn-MN").format(n) + "₮";
 export default function OrderForm({
   price,
   maxQty,
+  promo,
 }: {
   price: number;
   maxQty: number;
+  promo: Promo;
 }) {
   const router = useRouter();
   const [qty, setQty] = useState(1);
+  // Талбарт бичиж буй текстийг тусад нь хадгална (устгаад шинээр бичих боломжтой)
+  const [text, setText] = useState("1");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
 
-  const setQ = (n: number) => setQty(Math.max(1, Math.min(maxQty, n || 1)));
+  const setQ = (n: number) => {
+    const v = Math.max(1, Math.min(maxQty, Number.isFinite(n) ? Math.floor(n) : 1));
+    setQty(v);
+    setText(String(v));
+  };
+  const onType = (v: string) => {
+    const digits = v.replace(/\D/g, "").slice(0, 3);
+    setText(digits);
+    const n = parseInt(digits, 10);
+    if (n >= 1) setQty(Math.min(maxQty, n));
+  };
+  const free = freeUnits(qty, promo);
+  const need = untilNextFree(qty, promo);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -57,17 +74,27 @@ export default function OrderForm({
         Утасны дугаар
         <input name="phone" required inputMode="tel" autoComplete="tel" pattern="\+?[0-9\s\-]{8,15}" placeholder="99112233" />
       </label>
-      <label>
-        Тоо ширхэг
+      <div className="field">
+        <span className="field-label">Тоо ширхэг</span>
         <div className="qty">
-          <button type="button" onClick={() => setQ(qty - 1)} aria-label="Хасах">−</button>
-          <input value={qty} inputMode="numeric" onChange={(e) => setQ(parseInt(e.target.value, 10))} aria-label="Тоо ширхэг" />
-          <button type="button" onClick={() => setQ(qty + 1)} aria-label="Нэмэх">+</button>
+          <button type="button" onClick={() => setQ(qty - 1)} disabled={qty <= 1} aria-label="Хасах">−</button>
+          <input value={text} inputMode="numeric" pattern="[0-9]*" onChange={(e) => onType(e.target.value)}
+            onBlur={() => setQ(parseInt(text, 10) || 1)} onFocus={(e) => e.target.select()} aria-label="Тоо ширхэг" />
+          <button type="button" onClick={() => setQ(qty + 1)} disabled={qty >= maxQty} aria-label="Нэмэх">+</button>
+          {free > 0 && <span className="free-chip">🎁 +{free} үнэгүй</span>}
         </div>
-      </label>
+        {promoActive(promo) && need > 0 && qty + need <= maxQty && (
+          <button type="button" className="promo-nudge" onClick={() => setQ(qty + need)}>
+            Дахиад {need} нэмбэл <b>+{promo.free} үнэгүй</b> авна →
+          </button>
+        )}
+      </div>
       <p className="hint">Хүргэлтийн хаягаа төлбөр амжилттай болсны дараа оруулна.</p>
       <div className="total">
-        <span>Нийт дүн</span>
+        <span>
+          Нийт дүн
+          {free > 0 && <small className="total-sub">Та {qty + free} ширхэг авна ({free} нь үнэгүй)</small>}
+        </span>
         <b>{fmt(price * qty)}</b>
       </div>
       {error && <p className="error">{error}</p>}

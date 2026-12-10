@@ -6,6 +6,7 @@ import { getProduct } from "@/lib/product";
 import { getProvider, callbackToken } from "@/lib/payments";
 import { baseUrl } from "@/lib/url";
 import { normPhone } from "@/lib/fulfillment";
+import { freeUnits } from "@/lib/promo";
 
 export const dynamic = "force-dynamic";
 
@@ -32,20 +33,21 @@ export async function POST(req: Request) {
   // Үнийг үргэлж серверт тооцно — хэрэглэгчээс ирсэн үнэд итгэхгүй.
   const unitPrice = product.price;
   const amount = unitPrice * quantity;
+  const freeQty = freeUnits(quantity, { buy: product.promoBuy, free: product.promoFree });
   const id = crypto.randomUUID();
   const provider = getProvider();
 
   try {
     const sql = await db();
     await sql`
-      INSERT INTO orders (id, phone, quantity, unit_price, amount, provider, product_name)
-      VALUES (${id}, ${phone}, ${quantity}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name})`;
+      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name)
+      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name})`;
 
     const base = baseUrl(req);
     const invoice = await provider.createInvoice({
       orderId: id,
       amount,
-      description: `${product.name} x${quantity}`.slice(0, 100),
+      description: `${product.name} x${quantity}${freeQty ? ` +${freeQty} unegui` : ""}`.slice(0, 100),
       callbackUrl: `${base}/api/payment/callback?order=${id}&t=${callbackToken(id)}`,
       returnUrl: `${base}/order/${id}`,
       customerPhone: phone,

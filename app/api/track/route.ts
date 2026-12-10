@@ -14,6 +14,7 @@ function view(o: Order, withId: boolean) {
     createdAt: o.created_at,
     product: o.product_name,
     quantity: o.quantity,
+    free: o.free_qty || 0,
     amount: o.amount,
     state: orderState(o),
     hasAddress: !!o.address,
