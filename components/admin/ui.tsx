@@ -7,11 +7,11 @@ import { ADMIN_LABEL, type OrderState } from "@/lib/fulfillment";
 
 export type AdminSection = "dashboard" | "orders" | "product" | "settings";
 
-const NAV: { key: AdminSection; href: string; label: string; icon: IconName }[] = [
-  { key: "dashboard", href: "/admin", label: "Хянах самбар", icon: "dashboard" },
-  { key: "orders", href: "/admin/orders", label: "Захиалгууд", icon: "orders" },
-  { key: "product", href: "/admin/product", label: "Бүтээгдэхүүн", icon: "product" },
-  { key: "settings", href: "/admin/settings", label: "Тохиргоо", icon: "settings" },
+const NAV: { key: AdminSection; href: string; label: string; short: string; icon: IconName }[] = [
+  { key: "dashboard", href: "/admin", label: "Хянах самбар", short: "Самбар", icon: "dashboard" },
+  { key: "orders", href: "/admin/orders", label: "Захиалгууд", short: "Захиалга", icon: "orders" },
+  { key: "product", href: "/admin/product", label: "Бүтээгдэхүүн", short: "Бараа", icon: "product" },
+  { key: "settings", href: "/admin/settings", label: "Тохиргоо", short: "Тохиргоо", icon: "settings" },
 ];
 
 function LogoutButton({ className }: { className: string }) {
@@ -70,14 +70,17 @@ export async function AdminShell({
             <span className="adm-mtop-name">{shop.shopName} <small>админ</small></span>
             <LogoutButton className="adm-mtop-out" />
           </div>
-          <nav className="adm-mnav" aria-label="Админ цэс">
-            {NAV.map((n) => (
-              <Link key={n.key} href={n.href} className={n.key === active ? "on" : undefined}>
-                {n.label}
-              </Link>
-            ))}
-          </nav>
         </header>
+
+        {/* Утсан дээр: доод талын таб цэс */}
+        <nav className="adm-tabbar" aria-label="Админ цэс">
+          {NAV.map((n) => (
+            <Link key={n.key} href={n.href} className={n.key === active ? "on" : undefined} aria-current={n.key === active ? "page" : undefined}>
+              <Icon name={n.icon} size={22} />
+              <span>{n.short}</span>
+            </Link>
+          ))}
+        </nav>
 
         <main className="adm-page">
           <div className="adm-head">

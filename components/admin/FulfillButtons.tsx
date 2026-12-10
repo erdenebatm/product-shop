@@ -12,16 +12,17 @@ function Step({ id, step, back, label, ghost }: { id: string; step: string; back
   );
 }
 
-/** Хүргэх → Хүргэлтэнд гарсан → Хүргэсэн; алхам бүрийг буцааж болно */
-export function FulfillButtons({ id, state, back }: { id: string; state: OrderState; back: string }) {
-  if (state === "paid") return <Step id={id} step="ship" back={back} label="Хүргэлтэнд гаргах" />;
+/** Хүргэх → Хүргэлтэнд гарсан → Хүргэсэн; алхам бүрийг буцааж болно. block = утсан дээр бүтэн өргөнтэй */
+export function FulfillButtons({ id, state, back, block }: { id: string; state: OrderState; back: string; block?: boolean }) {
+  const cls = block ? "adm-actions block" : "adm-actions";
+  if (state === "paid") return <div className={cls}><Step id={id} step="ship" back={back} label="🚚 Хүргэлтэнд гаргах" /></div>;
   if (state === "shipped")
     return (
-      <div className="adm-row nowrap">
-        <Step id={id} step="deliver" back={back} label="Хүргэсэн" />
+      <div className={cls}>
+        <Step id={id} step="deliver" back={back} label="✓ Хүргэсэн" />
         <Step id={id} step="undo" back={back} label="Буцаах" ghost />
       </div>
     );
-  if (state === "delivered") return <Step id={id} step="undo" back={back} label="Буцаах" ghost />;
+  if (state === "delivered") return <div className={cls}><Step id={id} step="undo" back={back} label="Буцаах" ghost /></div>;
   return null;
 }
