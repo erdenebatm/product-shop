@@ -7,7 +7,7 @@ import { getProvider, callbackToken } from "@/lib/payments";
 import { baseUrl } from "@/lib/url";
 import { normPhone } from "@/lib/fulfillment";
 import { effectiveMaxQty, freeUnits } from "@/lib/promo";
-import { getStock } from "@/lib/stock";
+import { getAvailable } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 
@@ -36,12 +36,18 @@ export async function POST(req: Request) {
   const unitPrice = product.price;
   const amount = unitPrice * quantity;
   const freeQty = freeUnits(quantity, { buy: product.promoBuy, free: product.promoFree });
-  const stock = await getStock();
-  if (stock !== null && quantity + freeQty > stock) {
-    return NextResponse.json(
-      { error: stock <= 0 ? "Уучлаарай, бүтээгдэхүүн дууссан байна" : `Үлдэгдэл хүрэлцэхгүй байна: ${stock} ширхэг үлдсэн` },
-      { status: 409 }
-    );
+  // Нөөц: урьдчилсан захиалгад хуваарилснаас бусдыг л зарна
+  const { available } = await getAvailable();
+  let isPreorder = false;
+  if (available !== null && quantity + freeQty > available) {
+    if (available > 0) {
+      return NextResponse.json({ error: `Үлдэгдэл хүрэлцэхгүй байна: ${available} ширхэг үлдсэн` }, { status: 409 });
+    }
+    // Нөөц бүрэн дууссан: худалдан авагч урьдчилсан захиалгыг зөвшөөрсөн бол л авна
+    if (!product.preorderEnabled) return NextResponse.json({ error: "Уучлаарай, бүтээгдэхүүн дууссан байна" }, { status: 409 });
+    if (body.preorder !== true)
+      return NextResponse.json({ error: "Нөөц дууссан байна. Урьдчилан захиалах уу?", code: "preorder" }, { status: 409 });
+    isPreorder = true;
   }
   const id = crypto.randomUUID();
   const provider = getProvider();
@@ -49,14 +55,14 @@ export async function POST(req: Request) {
   try {
     const sql = await db();
     await sql`
-      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name)
-      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name})`;
+      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name, is_preorder)
+      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name}, ${isPreorder})`;
 
     const base = baseUrl(req);
     const invoice = await provider.createInvoice({
       orderId: id,
       amount,
-      description: `${product.name} x${quantity}${freeQty ? ` +${freeQty} unegui` : ""}`.slice(0, 100),
+      description: `${isPreorder ? "Urid " : ""}${product.name} x${quantity}${freeQty ? ` +${freeQty} unegui` : ""}`.slice(0, 100),
       callbackUrl: `${base}/api/payment/callback?order=${id}&t=${callbackToken(id)}`,
       returnUrl: `${base}/order/${id}`,
       customerPhone: phone,

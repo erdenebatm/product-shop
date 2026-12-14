@@ -2,11 +2,11 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CUSTOMER_LABEL, type OrderState } from "@/lib/fulfillment";
+import { customerLabel, type OrderState } from "@/lib/fulfillment";
 
 type Row = {
   id: string; no: string; createdAt: string; product: string | null; quantity: number; free: number;
-  amount: number; state: OrderState; hasAddress: boolean;
+  amount: number; state: OrderState; hasAddress: boolean; preorder: boolean;
   paidAt: string | null; shippedAt: string | null; deliveredAt: string | null;
 };
 
@@ -24,7 +24,7 @@ const dt = (s: string | null) => {
 function Timeline({ o }: { o: Row }) {
   if (o.state === "pending" || o.state === "cancelled") return null;
   const steps = [
-    { label: "Төлбөр төлөгдсөн", at: o.paidAt, done: true },
+    { label: o.preorder ? "Урьдчилан захиалсан" : "Төлбөр төлөгдсөн", at: o.paidAt, done: true },
     { label: "Хүргэлтэнд гарсан", at: o.shippedAt, done: !!o.shippedAt || !!o.deliveredAt },
     { label: "Хүргэгдсэн", at: o.deliveredAt, done: !!o.deliveredAt },
   ];
@@ -35,7 +35,7 @@ function Timeline({ o }: { o: Row }) {
         <li key={s.label} className={`${s.done ? "done" : ""}${k === current && o.state !== "delivered" ? " now" : ""}`}>
           <span className="tl-dot" aria-hidden="true" />
           <span className="tl-label">{s.label}</span>
-          <span className="tl-at">{s.done ? dt(s.at) : k === current + 1 ? "Удахгүй" : ""}</span>
+          <span className="tl-at">{s.done ? dt(s.at) : k === current + 1 ? (o.preorder ? "Нөөц ирмэгц" : "Удахгүй") : ""}</span>
         </li>
       ))}
     </ol>
@@ -51,7 +51,7 @@ function OrderCard({ o, contactPhone, link }: { o: Row; contactPhone: string; li
           <div className="tcard-no">№ {o.no}</div>
           <div className="tcard-date">{dt(o.createdAt)}</div>
         </div>
-        <span className={`pill ${o.state}`}>{needAddr ? "Хаягаа оруулна уу" : CUSTOMER_LABEL[o.state]}</span>
+        <span className={`pill ${o.state}`}>{needAddr ? "Хаягаа оруулна уу" : customerLabel(o.state, o.preorder)}</span>
       </header>
       <div className="tcard-prod">
         <span>

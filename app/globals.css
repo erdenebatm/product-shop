@@ -352,8 +352,9 @@ textarea.adm-input { resize: vertical; line-height: 1.5; }
 
 /* Ангиллын товчнууд (тоотой) */
 .adm-seg { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
-@media (min-width: 640px) { .adm-seg { grid-template-columns: repeat(5, 1fr); } }
-@media (max-width: 639px) { .adm-seg a.all { grid-column: span 2; } }
+@media (min-width: 640px) { .adm-seg { grid-template-columns: repeat(3, 1fr); } }
+@media (min-width: 1100px) { .adm-seg { grid-template-columns: repeat(6, 1fr); } }
+
 .adm-seg a { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 11px 12px; border-radius: 12px; background: #fff; border: 1.5px solid var(--a-line); font-weight: 700; color: var(--a-ink); }
 .adm-seg-label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-size: 13.5px; }
 .adm-seg-count { flex: none; min-width: 26px; padding: 2px 8px; border-radius: 99px; text-align: center; font-size: 12px; font-weight: 800; background: var(--a-surface); color: var(--a-muted); }
@@ -386,7 +387,8 @@ textarea.adm-input { resize: vertical; line-height: 1.5; }
 
 /* Самбарын ангиллын хавтангууд */
 .adm-stages { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 12px; }
-@media (min-width: 1024px) { .adm-stages { grid-template-columns: repeat(4, 1fr); } }
+@media (min-width: 1024px) { .adm-stages { grid-template-columns: repeat(5, 1fr); } }
+@media (max-width: 1023px) { .adm-stages .adm-stage:last-child:nth-child(odd) { grid-column: span 2; } }
 .adm-stage { display: grid; gap: 2px; padding: 14px; border-radius: 16px; background: #fff; border: 1px solid var(--a-line); border-top: 4px solid var(--a-line); }
 .adm-stage.paid { border-top-color: #f79009; } .adm-stage.shipped { border-top-color: #1456e0; }
 .adm-stage.delivered { border-top-color: #12b76a; } .adm-stage.pending { border-top-color: #98a2b3; }
@@ -477,3 +479,14 @@ textarea.adm-input { resize: vertical; line-height: 1.5; }
 .track-help .btn { width: auto; padding: 11px 14px; font-size: 14px; white-space: nowrap; }
 @media (max-width: 380px) { .track-help { flex-direction: column; align-items: stretch; } .track-help .btn { width: 100%; } }
 @media (prefers-reduced-motion: reduce) { .tl li.now .tl-dot { animation: none; } }
+
+/* ── Урьдчилсан захиалга ── */
+.preorder-box { border-radius: 14px; padding: 14px; background: linear-gradient(135deg, #eef4ff, #f5f0ff); border: 1px solid #d6e0ff; }
+.preorder-title { font-weight: 800; font-size: 16px; color: #1e3a8a; margin-bottom: 4px; }
+.preorder-box p { margin: 0; font-size: 14px; color: #334155; line-height: 1.45; }
+.stock.out.pre { color: #1e3a8a; }
+.pre-tag { display: inline-block; padding: 3px 9px; border-radius: 999px; background: #eef4ff; color: #1e3a8a; font-size: 12px; font-weight: 800; white-space: nowrap; }
+.adm-badge.pre { background: #f0ebff; color: #5b21b6; }
+.adm-stage.pre { border-top-color: #7c3aed; }
+.adm-seg a.pre .adm-seg-count { background: #f0ebff; color: #5b21b6; }
+.adm-ocard.pre-order { border-left-color: #7c3aed; }

@@ -13,6 +13,7 @@ export const metadata: Metadata = { title: "Захиалгууд — Админ"
 // Ангилал бүр тусдаа: төлсөн захиалгууд хүргэлтийн алхмаараа, төлөгдөөгүй нь тусдаа
 const FILTERS = [
   { key: "deliver", label: "Хүргэх", tone: "paid" },
+  { key: "pre", label: "Урьдчилсан", tone: "pre" },
   { key: "shipped", label: "Хүргэлтэнд", tone: "shipped" },
   { key: "delivered", label: "Хүргэсэн", tone: "delivered" },
   { key: "pending", label: "Төлбөр хүлээж буй", tone: "pending" },
@@ -22,6 +23,7 @@ type FilterKey = (typeof FILTERS)[number]["key"];
 
 const EMPTY: Record<FilterKey, string> = {
   deliver: "Хүргэх захиалга алга. 🎉",
+  pre: "Урьдчилсан захиалга алга.",
   shipped: "Хүргэлтэнд яваа захиалга алга.",
   delivered: "Хүргэсэн захиалга алга.",
   pending: "Төлбөр хүлээж буй захиалга алга.",
@@ -42,16 +44,18 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     sql`
       SELECT * FROM orders
       WHERE (${f} = 'all'
-          OR (${f} = 'deliver' AND status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL)
+          OR (${f} = 'deliver' AND status = 'paid' AND NOT is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)
+          OR (${f} = 'pre' AND status = 'paid' AND is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)
           OR (${f} = 'shipped' AND status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)
           OR (${f} = 'delivered' AND status = 'paid' AND delivered_at IS NOT NULL)
           OR (${f} = 'pending' AND status = 'pending'))
         AND (${q} = '' OR phone LIKE ${like} OR coalesce(address, '') ILIKE ${like} OR id LIKE ${idLike})
-      ORDER BY coalesce(paid_at, created_at) DESC
+      ORDER BY CASE WHEN ${f} = 'pre' THEN extract(epoch FROM paid_at) ELSE -extract(epoch FROM coalesce(paid_at, created_at)) END
       LIMIT 300`,
     sql`
       SELECT
-        count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL)::int AS deliver,
+        count(*) FILTER (WHERE status = 'paid' AND NOT is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)::int AS deliver,
+        count(*) FILTER (WHERE status = 'paid' AND is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)::int AS pre,
         count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)::int AS shipped,
         count(*) FILTER (WHERE status = 'paid' AND delivered_at IS NOT NULL)::int AS delivered,
         count(*) FILTER (WHERE status = 'pending')::int AS pending,

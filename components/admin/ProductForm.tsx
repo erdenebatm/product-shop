@@ -11,7 +11,7 @@ function SaveButton() {
   return <button className="adm-btn" disabled={pending}>{pending ? "Хадгалж байна…" : "Хадгалах"}</button>;
 }
 
-export function ProductForm({ product, stock, blobEnabled }: { product: Product; stock: number | null; blobEnabled: boolean }) {
+export function ProductForm({ product, stock, reserved, blobEnabled }: { product: Product; stock: number | null; reserved: number; blobEnabled: boolean }) {
   const [price, setPrice] = useState(String(product.price));
   const [promoOn, setPromoOn] = useState(product.promoBuy > 0 && product.promoFree > 0);
   const p = Number(price.replace(/[\s,]/g, ""));
@@ -62,8 +62,27 @@ export function ProductForm({ product, stock, blobEnabled }: { product: Product;
             </label>
             <p className="adm-muted small">
               Төлбөр төлөгдөх бүрт автоматаар хасагдана (урамшууллын үнэгүй ширхэг ч хасагдана).
-              {stock !== null && stock <= 0 && <b style={{ color: "#b42318" }}> Одоо дууссан — сайт захиалга авахгүй.</b>}
+              {reserved > 0 && (
+                <b style={{ color: "#5b21b6", display: "block", marginTop: 4 }}>
+                  ⏳ {reserved} ширхэг урьдчилсан захиалгад хүлээгдэж байна — нөөцөөс эхэлж тэдэнд хуваарилна.
+                </b>
+              )}
+              {stock !== null && stock - reserved <= 0 && (
+                <b style={{ color: "#b42318", display: "block", marginTop: 4 }}>
+                  Сайт дээр дууссан{product.preorderEnabled ? " — урьдчилсан захиалга авч байна." : " — захиалга авахгүй."}
+                </b>
+              )}
             </p>
+          </div>
+          <div className="adm-promo">
+            <label className="adm-check" style={{ alignSelf: "start" }}>
+              <input type="checkbox" name="preorderEnabled" defaultChecked={product.preorderEnabled} />
+              <span>Урьдчилсан захиалга<small>Нөөц дуусахад &quot;Та хүлээх үү?&quot; гэж захиалга авна</small></span>
+            </label>
+            <label className="adm-field">
+              <span>Ирэх хугацаа <small>(сайт дээр харагдана)</small></span>
+              <input name="preorderNote" defaultValue={product.preorderNote} maxLength={80} placeholder="жишээ нь 7–10 хоногт" className="adm-input" />
+            </label>
           </div>
           <div className="adm-promo">
             <label className="adm-check" style={{ alignSelf: "start" }}>

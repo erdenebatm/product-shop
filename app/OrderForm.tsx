@@ -19,11 +19,14 @@ export default function OrderForm({
   maxQty,
   stockLimited = false,
   promo,
+  preorder,
 }: {
   price: number;
   maxQty: number;
   /** Дээд тоо үлдэгдлээс шалтгаалж байгаа эсэх (мессежид) */
   stockLimited?: boolean;
+  /** Нөөц дууссан үед урьдчилан захиалах горим */
+  preorder?: { note: string };
   promo: Promo;
 }) {
   const router = useRouter();
@@ -60,6 +63,7 @@ export default function OrderForm({
         body: JSON.stringify({
           phone: f.get("phone"),
           quantity: qty,
+          preorder: !!preorder,
         }),
       });
       const j = await res.json();
@@ -74,6 +78,15 @@ export default function OrderForm({
 
   return (
     <form onSubmit={onSubmit}>
+      {preorder && (
+        <div className="preorder-box">
+          <div className="preorder-title">⏳ Нөөц дууссан байна. Та хүлээх үү?</div>
+          <p>
+            Одоо урьдчилан захиалбал шинэ нөөц ирмэгц <b>хамгийн түрүүнд</b> танд хүргэнэ.
+            {preorder.note && <> Ирэх хугацаа: <b>{preorder.note}</b>.</>}
+          </p>
+        </div>
+      )}
       <label>
         Утасны дугаар
         <input name="phone" required inputMode="tel" autoComplete="tel" pattern="\+?[0-9\s\-]{8,15}" placeholder="99112233" />
@@ -109,7 +122,7 @@ export default function OrderForm({
       </div>
       {error && <p className="error">{error}</p>}
       <button className="btn" disabled={loading}>
-        {loading ? "Нэхэмжлэх үүсгэж байна…" : "Захиалах ба төлөх"}
+        {loading ? "Нэхэмжлэх үүсгэж байна…" : preorder ? "Урьдчилан захиалах ба төлөх" : "Захиалах ба төлөх"}
       </button>
     </form>
   );

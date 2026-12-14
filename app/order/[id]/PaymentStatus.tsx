@@ -14,10 +14,11 @@ type Props = {
   deeplinks: { name: string; logo?: string; link: string }[];
   hasAddress: boolean;
   stateLabel: string;
+  preorder?: boolean;
   children: React.ReactNode;
 };
 
-export default function PaymentStatus({ id, initialStatus, mock, qrSrc, payUrl, deeplinks, hasAddress, stateLabel, children }: Props) {
+export default function PaymentStatus({ id, initialStatus, mock, qrSrc, payUrl, deeplinks, hasAddress, stateLabel, preorder, children }: Props) {
   const router = useRouter();
   const [status, setStatus] = useState(initialStatus);
 
@@ -56,7 +57,11 @@ export default function PaymentStatus({ id, initialStatus, mock, qrSrc, payUrl, 
       <>
         <div className="success-icon">✅</div>
         <h1>Төлбөр амжилттай</h1>
-        <p className="muted">Одоо хүргэлтийн хаягаа оруулна уу. Хаяг ирсний дараа захиалгыг хүргэлтэнд гаргана.</p>
+        <p className="muted">
+          {preorder
+            ? "Урьдчилсан захиалга баталгаажлаа. Хүргэлтийн хаягаа оруулна уу — шинэ нөөц ирмэгц хамгийн түрүүнд хүргэнэ."
+            : "Одоо хүргэлтийн хаягаа оруулна уу. Хаяг ирсний дараа захиалгыг хүргэлтэнд гаргана."}
+        </p>
         <AddressForm id={id} />
         {children}
       </>

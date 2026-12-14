@@ -94,12 +94,12 @@ export async function notifyOrder(orderId: string, reason: "address" | "timeout"
   if (!o || o.status !== "paid") return;
 
   if (await claim(orderId)) {
-    const r = await sendAdminEmail(`🛒 Шинэ захиалга №${no(o.id)} — ${formatMNT(o.amount)}`, [
+    const r = await sendAdminEmail(`${o.is_preorder ? "⏳ Урьдчилсан захиалга" : "🛒 Шинэ захиалга"} №${no(o.id)} — ${formatMNT(o.amount)}`, [
       ["Бүтээгдэхүүн", `${esc(o.product_name || "")} × ${o.quantity}${o.free_qty ? ` <b style="color:#067647">+${o.free_qty} үнэгүй</b> (нийт ${o.quantity + o.free_qty})` : ""}`],
       ["Дүн", esc(formatMNT(o.amount))],
       ["Утас", tel(o.phone)],
       ["Хаяг", o.address ? esc(o.address) : `<span style="color:#b42318">Оруулаагүй (15 мин болсон) — утсаар холбогдоно уу</span>`],
-      ["Төлөв", "Төлсөн · Хүргэх"],
+      ["Төлөв", o.is_preorder ? "Төлсөн · Урьдчилсан (нөөц ирэхэд хүргэнэ)" : "Төлсөн · Хүргэх"],
     ]);
     if (!r.ok) {
       console.warn("Захиалгын имэйл илгээгдсэнгүй:", r.detail);

@@ -4,7 +4,8 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { setSetting } from "@/lib/settings";
-import { setStock } from "@/lib/stock";
+import { consumeStock, restoreStock, setStock } from "@/lib/stock";
+import type { Order } from "@/lib/db";
 import { del } from "@vercel/blob";
 import { MAX_MEDIA, getProduct, getShop, isBlobUrl, type Media, type Product } from "@/lib/product";
 import { endSession, passwordMatches, requireAdmin, startSession } from "@/lib/admin-auth";
@@ -59,6 +60,8 @@ export async function saveProduct(form: FormData) {
     imageId: null,
     media,
     active: form.get("active") === "on",
+    preorderEnabled: form.get("preorderEnabled") === "on",
+    preorderNote: str(form, "preorderNote", 80),
     ...(form.get("promoOn") === "on"
       ? { promoBuy: clampInt(str(form, "promoBuy"), 1, 99, 2), promoFree: clampInt(str(form, "promoFree"), 1, 99, 1) }
       : { promoBuy: 0, promoFree: 0 }),
@@ -134,14 +137,27 @@ export async function setFulfillment(form: FormData) {
   const step = str(form, "step", 10);
   const back = str(form, "back", 300) || "/admin/orders";
   const sql = await db();
-  if (step === "ship") await sql`UPDATE orders SET shipped_at = now() WHERE id = ${id} AND status = 'paid' AND shipped_at IS NULL`;
-  else if (step === "deliver")
-    await sql`UPDATE orders SET delivered_at = now(), shipped_at = coalesce(shipped_at, now()) WHERE id = ${id} AND status = 'paid'`;
-  else if (step === "undo")
+  const units = (o: Order) => o.quantity + (o.free_qty || 0);
+  if (step === "ship" || step === "deliver") {
+    // Урьдчилсан захиалга анх удаа хүргэлтэнд гарах үед л нөөцөөс хасна
+    const rows = (step === "ship"
+      ? await sql`UPDATE orders SET shipped_at = now() WHERE id = ${id} AND status = 'paid' AND shipped_at IS NULL RETURNING *`
+      : await sql`UPDATE orders SET delivered_at = now(), shipped_at = coalesce(shipped_at, now())
+                  WHERE id = ${id} AND status = 'paid' AND delivered_at IS NULL
+                  RETURNING *, (shipped_at = delivered_at) AS first_ship`) as (Order & { first_ship?: boolean })[];
+    const o = rows[0];
+    if (o?.is_preorder && (step === "ship" || o.first_ship)) await consumeStock(units(o));
+  } else if (step === "undo") {
+    const before = (await sql`SELECT * FROM orders WHERE id = ${id}`) as Order[];
     await sql`UPDATE orders SET
         delivered_at = NULL,
         shipped_at = CASE WHEN delivered_at IS NULL THEN NULL ELSE shipped_at END
       WHERE id = ${id}`;
+    // Урьдчилсан захиалгыг "хүргэлтэнд гарсан" → "хүргэх" болгоход нөөцийг буцаана
+    const b = before[0];
+    if (b?.is_preorder && b.shipped_at && !b.delivered_at) await restoreStock(units(b));
+  }
+  revalidatePath("/");
   revalidatePath("/admin", "layout");
   redirect(back.startsWith("/admin") ? back : "/admin/orders");
 }

@@ -33,3 +33,31 @@ export async function consumeStock(units: number): Promise<number | null> {
     RETURNING value`) as { value: number }[];
   return rows[0]?.value ?? null;
 }
+
+/** Нөөцөөс буцааж нэмнэ (урьдчилсан захиалгын хүргэлтийг буцаахад) */
+export async function restoreStock(units: number) {
+  if (units <= 0) return;
+  const sql = await db();
+  await sql`
+    UPDATE settings SET value = to_jsonb((value #>> '{}')::int + ${units}), updated_at = now()
+    WHERE key = 'stock' AND jsonb_typeof(value) = 'number'`;
+}
+
+/** Төлсөн, хараахан хүргэлтэнд гараагүй урьдчилсан захиалгын ширхэг (нөөцөөс эхэлж хуваарилагдана) */
+export const reservedUnits = cache(async (): Promise<number> => {
+  try {
+    const sql = await db();
+    const rows = (await sql`
+      SELECT coalesce(sum(quantity + free_qty), 0)::int AS n FROM orders
+      WHERE is_preorder AND status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL`) as { n: number }[];
+    return rows[0]?.n ?? 0;
+  } catch {
+    return 0;
+  }
+});
+
+/** Шинэ захиалгад зарах боломжтой тоо = нөөц − урьдчилсан захиалгад хуваарилсан. null = хязгааргүй */
+export const getAvailable = cache(async (): Promise<{ stock: number | null; reserved: number; available: number | null }> => {
+  const [stock, reserved] = await Promise.all([getStock(), reservedUnits()]);
+  return { stock, reserved, available: stock === null ? null : Math.max(0, stock - reserved) };
+});

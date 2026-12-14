@@ -34,3 +34,9 @@ export const STEPS: { key: OrderState; label: string }[] = [
 export const stepIndex = (s: OrderState) => (s === "delivered" ? 2 : s === "shipped" ? 1 : s === "paid" ? 0 : -1);
 
 export const normPhone = (s: string) => s.replace(/[\s-]/g, "").replace(/^\+976/, "");
+
+/** Урьдчилсан захиалгыг худалдан авагчид харуулах нэр */
+export function customerLabel(state: OrderState, preorder: boolean) {
+  if (preorder && state === "paid") return "Урьдчилсан · Нөөц хүлээж байна";
+  return CUSTOMER_LABEL[state];
+}

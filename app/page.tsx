@@ -8,15 +8,17 @@ import Link from "next/link";
 import Gallery from "./Gallery";
 import NoSave from "./NoSave";
 import { effectiveMaxQty, maxPaidForStock, promoActive } from "@/lib/promo";
-import { getStock } from "@/lib/stock";
+import { getAvailable } from "@/lib/stock";
 import OrderForm from "./OrderForm";
 
 export default async function Home() {
-  const [product, shop, stock] = await Promise.all([getProduct(), getShop(), getStock()]);
+  const [product, shop, avail] = await Promise.all([getProduct(), getShop(), getAvailable()]);
+  const stock = avail.available;
   const promo = { buy: product.promoBuy, free: product.promoFree };
   const baseMax = effectiveMaxQty(product.maxQty, promo);
   const maxQty = maxPaidForStock(baseMax, stock, promo);
   const soldOut = stock !== null && maxQty < 1;
+  const preorder = soldOut && product.preorderEnabled;
   const media = product.media.length
     ? product.media.map(mediaView)
     : [{ kind: "image" as const, src: productImage(product), thumb: productImage(product) }];
@@ -53,9 +55,9 @@ export default async function Home() {
             <b>{formatMNT(product.price)}</b>
             {product.oldPrice && product.oldPrice > product.price && <s>{formatMNT(product.oldPrice)}</s>}
           </div>
-          {stock !== null && (
-            <p className={`stock ${soldOut ? "out" : stock <= 10 ? "low" : "ok"}`}>
-              {soldOut ? "Дууссан" : stock <= 10 ? `🔥 Сүүлийн ${stock} ширхэг` : "✓ Бэлэн байгаа"}
+          {stock !== null && !preorder && (
+            <p className={`stock ${soldOut ? (preorder ? "out pre" : "out") : stock <= 10 ? "low" : "ok"}`}>
+              {soldOut ? (preorder ? "Нөөц дууссан · Урьдчилан захиалах боломжтой" : "Дууссан") : stock <= 10 ? `🔥 Сүүлийн ${stock} ширхэг` : "✓ Бэлэн байгаа"}
             </p>
           )}
           {product.features.length > 0 && (
@@ -67,6 +69,8 @@ export default async function Home() {
           )}
           {!product.active ? (
             <p className="soldout">Одоогоор захиалга авахгүй байна. Удахгүй дахин нээгдэнэ.</p>
+          ) : preorder ? (
+            <OrderForm price={product.price} maxQty={baseMax} promo={promo} preorder={{ note: product.preorderNote }} />
           ) : soldOut ? (
             <p className="soldout">Уучлаарай, бүтээгдэхүүн дууссан байна. Удахгүй дахин нийлүүлнэ.</p>
           ) : (

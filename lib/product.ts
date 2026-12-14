@@ -20,6 +20,9 @@ export type Product = {
   /** Урамшуулал: promoBuy авбал promoFree үнэгүй (0 = унтраасан) */
   promoBuy: number;
   promoFree: number;
+  /** Нөөц дуусахад урьдчилан захиалга авах эсэх, ирэх хугацааны тайлбар */
+  preorderEnabled: boolean;
+  preorderNote: string;
 };
 
 export type Shop = { shopName: string; contactPhone: string; notifyEmail: string; emailFrom: string };
@@ -37,6 +40,8 @@ const defaults: Product = {
   active: true,
   promoBuy: 2,
   promoFree: 1,
+  preorderEnabled: true,
+  preorderNote: "",
 };
 
 function normalize(p: Product): Product {

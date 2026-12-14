@@ -18,6 +18,8 @@ export type Order = {
   quantity: number;
   /** Урамшууллаар үнэгүй өгөх ширхэг */
   free_qty: number;
+  /** Нөөц дууссан үед урьдчилан захиалсан (нөөц ирэхэд хүргэнэ) */
+  is_preorder: boolean;
   unit_price: number;
   amount: number;
   status: "pending" | "paid" | "cancelled";
@@ -41,7 +43,7 @@ export type PaymentData = {
 let schemaReady: Promise<void> | null = null;
 
 // Хүснэгтийн бүтэц өөрчлөгдөх бүрт нэмэгдүүлнэ. Таарч байвал DDL-ийг алгасна (1 query).
-const SCHEMA_VERSION = 6;
+const SCHEMA_VERSION = 7;
 
 // Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
 export function ensureSchema() {
@@ -79,6 +81,7 @@ export function ensureSchema() {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS shipped_at TIMESTAMPTZ`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS free_qty INTEGER NOT NULL DEFAULT 0`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_preorder BOOLEAN NOT NULL DEFAULT false`;
       // Өмнө нь имэйл явсан (хуучин) төлсөн захиалгуудад дахин имэйл явуулахгүй
       await sql`UPDATE orders SET notified_at = coalesce(paid_at, now()) WHERE status = 'paid' AND notified_at IS NULL AND paid_at < now() - interval '15 minutes'`;
       await sql`CREATE INDEX IF NOT EXISTS orders_phone_idx ON orders (phone, created_at DESC)`;
@@ -125,8 +128,10 @@ export async function markPaid(id: string): Promise<boolean> {
   const sql = await db();
   const rows = (await sql`
     UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending'
-    RETURNING quantity, free_qty`) as { quantity: number; free_qty: number }[];
+    RETURNING quantity, free_qty, is_preorder`) as { quantity: number; free_qty: number; is_preorder: boolean }[];
   if (!rows.length) return false;
+  // Урьдчилсан захиалга нөөцөөс одоо хасагдахгүй — хүргэлтэнд гаргах үед хасагдана
+  if (rows[0].is_preorder) return true;
   // Үлдэгдлээс хасаад нүүр хуудсыг шинэчилнэ ("Сүүлийн N ширхэг", "Дууссан")
   try {
     const { consumeStock } = await import("./stock");

@@ -30,7 +30,7 @@ export function OrderList({ rows, back, showActions = true }: { rows: Order[]; b
                   <td className="addr">{o.address || (st !== "pending" ? <NoAddress /> : <span className="adm-muted">—</span>)}</td>
                   <td className="nowrap"><Qty o={o} /></td>
                   <td className="nowrap adm-strong">{formatMNT(o.amount)}</td>
-                  <td><StatusBadge state={st} /></td>
+                  <td>{o.is_preorder && st === "paid" ? <span className="adm-badge pre">⏳ Урьдчилсан</span> : <StatusBadge state={st} />}</td>
                   {showActions && <td><FulfillButtons id={o.id} state={st} back={back} /></td>}
                 </tr>
               );
@@ -43,11 +43,11 @@ export function OrderList({ rows, back, showActions = true }: { rows: Order[]; b
         {rows.map((o) => {
           const st = orderState(o);
           return (
-            <article className={`adm-ocard ${st}`} key={o.id}>
+            <article className={`adm-ocard ${st}${o.is_preorder && st === "paid" ? " pre-order" : ""}`} key={o.id}>
               <div className="adm-ocard-top">
                 <span className="mono">№ {o.id.slice(0, 8).toUpperCase()}</span>
                 <span className="adm-muted small">{dt(o.paid_at || o.created_at)}</span>
-                <StatusBadge state={st} />
+                {o.is_preorder && st === "paid" ? <span className="adm-badge pre" style={{ marginLeft: "auto" }}>⏳ Урьдчилсан</span> : <StatusBadge state={st} />}
               </div>
               <a href={`tel:${o.phone}`} className="adm-ocard-phone">📞 {o.phone}</a>
               <div className="adm-ocard-addr">

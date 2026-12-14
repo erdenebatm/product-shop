@@ -5,7 +5,7 @@ import { formatMNT } from "@/lib/config";
 import { getProduct, getShop } from "@/lib/product";
 import PaymentStatus from "./PaymentStatus";
 import NoSave from "@/app/NoSave";
-import { CUSTOMER_LABEL, orderState } from "@/lib/fulfillment";
+import { customerLabel, orderState } from "@/lib/fulfillment";
 
 export const dynamic = "force-dynamic";
 
@@ -35,9 +35,13 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
           payUrl={pd.payUrl || null}
           deeplinks={pd.deeplinks || []}
           hasAddress={!!order.address}
-          stateLabel={CUSTOMER_LABEL[orderState(order)]}
+          stateLabel={customerLabel(orderState(order), order.is_preorder)}
+          preorder={order.is_preorder}
         >
           <div className="summary">
+            {order.is_preorder && (
+              <div><span className="muted">Төрөл</span><span className="pre-tag">⏳ Урьдчилсан захиалга</span></div>
+            )}
             <div><span className="muted">Бүтээгдэхүүн</span><span>{order.product_name || product.name} × {order.quantity}</span></div>
             {order.free_qty > 0 && <div><span className="muted">Урамшуулал</span><span className="free-chip">🎁 +{order.free_qty} үнэгүй</span></div>}
             {order.free_qty > 0 && <div><span className="muted">Нийт авах</span><b>{order.quantity + order.free_qty} ширхэг</b></div>}

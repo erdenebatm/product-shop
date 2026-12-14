@@ -16,7 +16,7 @@ export const metadata: Metadata = { title: "Хянах самбар — Адми
 
 type Stats = {
   today_rev: number; today_n: number; month_rev: number; total_rev: number; paid_n: number; units: number;
-  to_deliver: number; shipping: number; delivered: number; no_addr: number; pending_n: number;
+  to_deliver: number; pre: number; shipping: number; delivered: number; no_addr: number; pending_n: number;
 };
 
 function MiniList({ rows, empty }: { rows: Order[]; empty: string }) {
@@ -28,7 +28,7 @@ function MiniList({ rows, empty }: { rows: Order[]; empty: string }) {
           <div className="adm-list-main">
             <div className="adm-list-top">
               <a href={`tel:${o.phone}`} className="adm-strong">{o.phone}</a>
-              <StatusBadge state={orderState(o)} />
+              {o.is_preorder && orderState(o) === "paid" ? <span className="adm-badge pre">⏳ Урьдчилсан</span> : <StatusBadge state={orderState(o)} />}
             </div>
             <div className="adm-muted adm-clip">{o.address || <NoAddress />}</div>
             <div className="adm-muted small">
@@ -46,7 +46,7 @@ export default async function Dashboard() {
   await requireAdmin();
   after(() => sweepNotifications().catch(() => {}));
   const sql = await db();
-  const [statsRows, toDeliver, shipping, product, stock] = await Promise.all([
+  const [statsRows, toDeliver, preorders, shipping, product, stock] = await Promise.all([
     sql`
       WITH b AS (SELECT (date_trunc('day', now() AT TIME ZONE 'Asia/Ulaanbaatar') AT TIME ZONE 'Asia/Ulaanbaatar') AS d,
                         (date_trunc('month', now() AT TIME ZONE 'Asia/Ulaanbaatar') AT TIME ZONE 'Asia/Ulaanbaatar') AS m)
@@ -57,13 +57,15 @@ export default async function Dashboard() {
         coalesce(sum(amount) FILTER (WHERE status = 'paid'), 0)::int AS total_rev,
         count(*) FILTER (WHERE status = 'paid')::int AS paid_n,
         coalesce(sum(quantity + free_qty) FILTER (WHERE status = 'paid'), 0)::int AS units,
-        count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL)::int AS to_deliver,
+        count(*) FILTER (WHERE status = 'paid' AND NOT is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)::int AS to_deliver,
+        count(*) FILTER (WHERE status = 'paid' AND is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)::int AS pre,
         count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)::int AS shipping,
         count(*) FILTER (WHERE status = 'paid' AND delivered_at IS NOT NULL)::int AS delivered,
         count(*) FILTER (WHERE status = 'paid' AND address IS NULL AND delivered_at IS NULL)::int AS no_addr,
         count(*) FILTER (WHERE status = 'pending' AND created_at > now() - interval '24 hours')::int AS pending_n
       FROM orders, b`,
-    sql`SELECT * FROM orders WHERE status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL ORDER BY paid_at LIMIT 8`,
+    sql`SELECT * FROM orders WHERE status = 'paid' AND NOT is_preorder AND shipped_at IS NULL AND delivered_at IS NULL ORDER BY paid_at LIMIT 8`,
+    sql`SELECT * FROM orders WHERE status = 'paid' AND is_preorder AND shipped_at IS NULL AND delivered_at IS NULL ORDER BY paid_at LIMIT 8`,
     sql`SELECT * FROM orders WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL ORDER BY shipped_at LIMIT 8`,
     getProduct(),
     getStock(),
@@ -72,6 +74,7 @@ export default async function Dashboard() {
 
   const stages = [
     { href: "/admin/orders?f=deliver", label: "Хүргэх", n: s.to_deliver, tone: "paid", sub: s.no_addr > 0 ? `${s.no_addr} хаяггүй` : "Шинэ, төлсөн" },
+    { href: "/admin/orders?f=pre", label: "Урьдчилсан", n: s.pre, tone: "pre", sub: "Нөөц хүлээж буй" },
     { href: "/admin/orders?f=shipped", label: "Хүргэлтэнд", n: s.shipping, tone: "shipped", sub: "Замд яваа" },
     { href: "/admin/orders?f=delivered", label: "Хүргэсэн", n: s.delivered, tone: "delivered", sub: "Дууссан" },
     { href: "/admin/orders?f=pending", label: "Төлбөр хүлээж буй", n: s.pending_n, tone: "pending", sub: "Сүүлийн 24 цаг" },
@@ -100,6 +103,12 @@ export default async function Dashboard() {
           <Panel title={`Хүргэх (${s.to_deliver})`} action={<Link href="/admin/orders?f=deliver" className="adm-link">Бүгд →</Link>}>
             <MiniList rows={toDeliver as Order[]} empty="Хүргэх захиалга алга. 🎉" />
           </Panel>
+          {s.pre > 0 && (
+            <Panel title={`⏳ Урьдчилсан (${s.pre})`} action={<Link href="/admin/orders?f=pre" className="adm-link">Бүгд →</Link>}>
+              <p className="adm-muted small" style={{ marginTop: -6 }}>Эрт захиалсан нь эхэндээ. Нөөц ирмэгц хүргэлтэнд гаргахад нөөцөөс хасагдана.</p>
+              <MiniList rows={preorders as Order[]} empty="" />
+            </Panel>
+          )}
           <Panel title={`Хүргэлтэнд (${s.shipping})`} action={<Link href="/admin/orders?f=shipped" className="adm-link">Бүгд →</Link>}>
             <MiniList rows={shipping as Order[]} empty="Хүргэлтэнд яваа захиалга алга." />
           </Panel>
