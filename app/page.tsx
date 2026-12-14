@@ -74,7 +74,7 @@ export default async function Home() {
           ) : soldOut ? (
             <p className="soldout">Уучлаарай, бүтээгдэхүүн дууссан байна. Удахгүй дахин нийлүүлнэ.</p>
           ) : (
-            <OrderForm price={product.price} maxQty={maxQty} stockLimited={maxQty < baseMax} promo={promo} />
+            <OrderForm price={product.price} maxQty={maxQty} stockLimited={maxQty < baseMax} available={stock} promo={promo} />
           )}
         </section>
       </div>

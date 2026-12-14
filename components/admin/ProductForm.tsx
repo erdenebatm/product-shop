@@ -64,7 +64,7 @@ export function ProductForm({ product, stock, reserved, blobEnabled }: { product
               Төлбөр төлөгдөх бүрт автоматаар хасагдана (урамшууллын үнэгүй ширхэг ч хасагдана).
               {reserved > 0 && (
                 <b style={{ color: "#5b21b6", display: "block", marginTop: 4 }}>
-                  ⏳ {reserved} ширхэг урьдчилсан захиалгад хүлээгдэж байна — нөөцөөс эхэлж тэдэнд хуваарилна.
+                  ⏳ {reserved} ширхэг урьдчилсан захиалга / бэлэгт хүлээгдэж байна — шинэ нөөцөөс эхэлж тэдэнд хуваарилна.
                 </b>
               )}
               {stock !== null && stock - reserved <= 0 && (

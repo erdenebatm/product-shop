@@ -18,6 +18,8 @@ function view(o: Order, withId: boolean) {
     amount: o.amount,
     state: orderState(o),
     preorder: !!o.is_preorder,
+    giftLater: o.free_later || 0,
+    giftSent: !!o.gift_sent_at,
     paidAt: o.paid_at,
     shippedAt: o.shipped_at,
     deliveredAt: o.delivered_at,

@@ -26,12 +26,20 @@ export function effectiveMaxQty(maxQty: number, p: Promo) {
   return promoActive(p) ? Math.max(m, p.buy) : m;
 }
 
-/** Үлдэгдэлд багтах хамгийн их төлбөртэй тоо (үнэгүй ширхэгийг оруулаад). stock = null бол хязгааргүй. */
-export function maxPaidForStock(maxQty: number, stock: number | null, p: Promo) {
+/**
+ * Нөөцөд багтах хамгийн их төлбөртэй тоо. Бэлгийн (үнэгүй) ширхэг нөөцөд багтахгүй бол
+ * нөөц ирэхэд хүргэнэ (deferredFree) тул энд тоологдохгүй. stock = null бол хязгааргүй.
+ */
+export function maxPaidForStock(maxQty: number, stock: number | null, _p?: Promo) {
   if (stock === null) return maxQty;
-  let q = Math.min(maxQty, Math.max(0, stock));
-  while (q > 0 && q + freeUnits(q, p) > stock) q--;
-  return q;
+  return Math.max(0, Math.min(maxQty, stock));
+}
+
+/** Одоогийн нөөцөд багтахгүй, дараа хүргэх бэлгийн ширхэг */
+export function deferredFree(qty: number, stock: number | null, p: Promo) {
+  if (stock === null) return 0;
+  const free = freeUnits(qty, p);
+  return Math.min(free, Math.max(0, qty + free - Math.max(0, stock)));
 }
 
 /** Үлдэгдэл гэж тооцох ширхэг: төлбөртэй + үнэгүй */

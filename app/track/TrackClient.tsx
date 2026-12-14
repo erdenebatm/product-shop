@@ -6,7 +6,7 @@ import { customerLabel, type OrderState } from "@/lib/fulfillment";
 
 type Row = {
   id: string; no: string; createdAt: string; product: string | null; quantity: number; free: number;
-  amount: number; state: OrderState; hasAddress: boolean; preorder: boolean;
+  amount: number; state: OrderState; hasAddress: boolean; preorder: boolean; giftLater: number; giftSent: boolean;
   paidAt: string | null; shippedAt: string | null; deliveredAt: string | null;
 };
 
@@ -61,6 +61,11 @@ function OrderCard({ o, contactPhone, link }: { o: Row; contactPhone: string; li
         <b>{fmt(o.amount)}</b>
       </div>
       <Timeline o={o} />
+      {o.giftLater > 0 && o.state !== "pending" && (
+        <p className={`tcard-gift${o.giftSent ? " sent" : ""}`}>
+          {o.giftSent ? `🎁 Бэлэг (${o.giftLater} ширхэг) хүргэгдсэн` : `🎁 Бэлэг (${o.giftLater} ширхэг) шинэ нөөц ирэхэд хүргэгдэнэ`}
+        </p>
+      )}
       {o.state === "pending" && <p className="tcard-note">Төлбөр хийгдээгүй байна.</p>}
       {needAddr &&
         (link ? (

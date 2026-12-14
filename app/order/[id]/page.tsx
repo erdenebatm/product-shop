@@ -44,6 +44,14 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             )}
             <div><span className="muted">Бүтээгдэхүүн</span><span>{order.product_name || product.name} × {order.quantity}</span></div>
             {order.free_qty > 0 && <div><span className="muted">Урамшуулал</span><span className="free-chip">🎁 +{order.free_qty} үнэгүй</span></div>}
+            {order.free_later > 0 && (
+              <div>
+                <span className="muted">Бэлэг</span>
+                <span style={{ textAlign: "right", color: order.gift_sent_at ? "#067647" : "#c2410c", fontWeight: 700 }}>
+                  {order.gift_sent_at ? `✓ ${order.free_later} ширхэг хүргэгдсэн` : `${order.free_later} ширхэгийг нөөц ирэхэд хүргэнэ`}
+                </span>
+              </div>
+            )}
             {order.free_qty > 0 && <div><span className="muted">Нийт авах</span><b>{order.quantity + order.free_qty} ширхэг</b></div>}
             <div><span className="muted">Утас</span><span>{order.phone}</span></div>
             {order.address && <div><span className="muted">Хаяг</span><span style={{ textAlign: "right" }}>{order.address}</span></div>}

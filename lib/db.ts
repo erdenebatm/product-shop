@@ -20,6 +20,9 @@ export type Order = {
   free_qty: number;
   /** Нөөц дууссан үед урьдчилан захиалсан (нөөц ирэхэд хүргэнэ) */
   is_preorder: boolean;
+  /** Нөөц хүрэлцээгүй тул дараа (нөөц ирэхэд) хүргэх бэлгийн ширхэг */
+  free_later: number;
+  gift_sent_at: string | null;
   unit_price: number;
   amount: number;
   status: "pending" | "paid" | "cancelled";
@@ -43,7 +46,7 @@ export type PaymentData = {
 let schemaReady: Promise<void> | null = null;
 
 // Хүснэгтийн бүтэц өөрчлөгдөх бүрт нэмэгдүүлнэ. Таарч байвал DDL-ийг алгасна (1 query).
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 
 // Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
 export function ensureSchema() {
@@ -82,6 +85,8 @@ export function ensureSchema() {
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS notified_at TIMESTAMPTZ`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS free_qty INTEGER NOT NULL DEFAULT 0`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS is_preorder BOOLEAN NOT NULL DEFAULT false`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS free_later INTEGER NOT NULL DEFAULT 0`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS gift_sent_at TIMESTAMPTZ`;
       // Өмнө нь имэйл явсан (хуучин) төлсөн захиалгуудад дахин имэйл явуулахгүй
       await sql`UPDATE orders SET notified_at = coalesce(paid_at, now()) WHERE status = 'paid' AND notified_at IS NULL AND paid_at < now() - interval '15 minutes'`;
       await sql`CREATE INDEX IF NOT EXISTS orders_phone_idx ON orders (phone, created_at DESC)`;
@@ -128,14 +133,15 @@ export async function markPaid(id: string): Promise<boolean> {
   const sql = await db();
   const rows = (await sql`
     UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending'
-    RETURNING quantity, free_qty, is_preorder`) as { quantity: number; free_qty: number; is_preorder: boolean }[];
+    RETURNING quantity, free_qty, is_preorder, free_later`) as { quantity: number; free_qty: number; is_preorder: boolean; free_later: number }[];
   if (!rows.length) return false;
   // Урьдчилсан захиалга нөөцөөс одоо хасагдахгүй — хүргэлтэнд гаргах үед хасагдана
   if (rows[0].is_preorder) return true;
   // Үлдэгдлээс хасаад нүүр хуудсыг шинэчилнэ ("Сүүлийн N ширхэг", "Дууссан")
   try {
     const { consumeStock } = await import("./stock");
-    const left = await consumeStock(rows[0].quantity + (rows[0].free_qty || 0));
+    // Дараа хүргэх бэлгийг одоо хасахгүй (нөөц ирж "Бэлэг хүргэсэн" болгоход хасна)
+    const left = await consumeStock(rows[0].quantity + (rows[0].free_qty || 0) - (rows[0].free_later || 0));
     if (left !== null) {
       const { revalidatePath } = await import("next/cache");
       revalidatePath("/");

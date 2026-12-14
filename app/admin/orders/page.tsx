@@ -23,7 +23,7 @@ type FilterKey = (typeof FILTERS)[number]["key"];
 
 const EMPTY: Record<FilterKey, string> = {
   deliver: "Хүргэх захиалга алга. 🎉",
-  pre: "Урьдчилсан захиалга алга.",
+  pre: "Урьдчилсан захиалга, хүлээгдэж буй бэлэг алга.",
   shipped: "Хүргэлтэнд яваа захиалга алга.",
   delivered: "Хүргэсэн захиалга алга.",
   pending: "Төлбөр хүлээж буй захиалга алга.",
@@ -45,7 +45,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       SELECT * FROM orders
       WHERE (${f} = 'all'
           OR (${f} = 'deliver' AND status = 'paid' AND NOT is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)
-          OR (${f} = 'pre' AND status = 'paid' AND is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)
+          OR (${f} = 'pre' AND status = 'paid' AND (
+                (is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)
+             OR (NOT is_preorder AND free_later > 0 AND gift_sent_at IS NULL)))
           OR (${f} = 'shipped' AND status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)
           OR (${f} = 'delivered' AND status = 'paid' AND delivered_at IS NOT NULL)
           OR (${f} = 'pending' AND status = 'pending'))
@@ -55,7 +57,9 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
     sql`
       SELECT
         count(*) FILTER (WHERE status = 'paid' AND NOT is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)::int AS deliver,
-        count(*) FILTER (WHERE status = 'paid' AND is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)::int AS pre,
+        count(*) FILTER (WHERE status = 'paid' AND (
+          (is_preorder AND shipped_at IS NULL AND delivered_at IS NULL)
+          OR (NOT is_preorder AND free_later > 0 AND gift_sent_at IS NULL)))::int AS pre,
         count(*) FILTER (WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)::int AS shipped,
         count(*) FILTER (WHERE status = 'paid' AND delivered_at IS NOT NULL)::int AS delivered,
         count(*) FILTER (WHERE status = 'pending')::int AS pending,

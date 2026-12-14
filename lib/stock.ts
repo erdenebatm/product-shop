@@ -43,13 +43,17 @@ export async function restoreStock(units: number) {
     WHERE key = 'stock' AND jsonb_typeof(value) = 'number'`;
 }
 
-/** Төлсөн, хараахан хүргэлтэнд гараагүй урьдчилсан захиалгын ширхэг (нөөцөөс эхэлж хуваарилагдана) */
+/** Нөөцөөс эхэлж хуваарилах ширхэг: урьдчилсан захиалга + нөөц ирэхэд хүргэх бэлэг */
 export const reservedUnits = cache(async (): Promise<number> => {
   try {
     const sql = await db();
+    // Урьдчилсан захиалга (бүтэн) + дараа хүргэх бэлэг
     const rows = (await sql`
-      SELECT coalesce(sum(quantity + free_qty), 0)::int AS n FROM orders
-      WHERE is_preorder AND status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL`) as { n: number }[];
+      SELECT (
+        coalesce(sum(quantity + free_qty) FILTER (WHERE is_preorder AND shipped_at IS NULL AND delivered_at IS NULL), 0) +
+        coalesce(sum(free_later) FILTER (WHERE NOT is_preorder AND free_later > 0 AND gift_sent_at IS NULL), 0)
+      )::int AS n
+      FROM orders WHERE status = 'paid'`) as { n: number }[];
     return rows[0]?.n ?? 0;
   } catch {
     return 0;

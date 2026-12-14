@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
-import { freeUnits, promoActive, untilNextFree, type Promo } from "@/lib/promo";
+import { deferredFree, freeUnits, promoActive, untilNextFree, type Promo } from "@/lib/promo";
 
 // Энэ төхөөрөмж дээр хийсэн захиалгуудыг санана ("Захиалга шалгах" хуудсанд холбоостой харагдана)
 function rememberOrder(id: string) {
@@ -18,6 +18,7 @@ export default function OrderForm({
   price,
   maxQty,
   stockLimited = false,
+  available = null,
   promo,
   preorder,
 }: {
@@ -25,6 +26,8 @@ export default function OrderForm({
   maxQty: number;
   /** Дээд тоо үлдэгдлээс шалтгаалж байгаа эсэх (мессежид) */
   stockLimited?: boolean;
+  /** Одоо зарах боломжтой нөөц (null = хязгааргүй): бэлэг багтахгүй бол дараа хүргэнэ гэж тайлбарлана */
+  available?: number | null;
   /** Нөөц дууссан үед урьдчилан захиалах горим */
   preorder?: { note: string };
   promo: Promo;
@@ -49,6 +52,7 @@ export default function OrderForm({
     if (n >= 1) setQty(Math.min(maxQty, n));
   };
   const free = freeUnits(qty, promo);
+  const later = preorder ? 0 : deferredFree(qty, available, promo);
   const need = untilNextFree(qty, promo);
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
@@ -101,6 +105,15 @@ export default function OrderForm({
             className={qty >= maxQty ? "at-max" : undefined} aria-label="Нэмэх">+</button>
           {free > 0 && <span className="free-chip">🎁 +{free} үнэгүй</span>}
         </div>
+        {later > 0 && (
+          <div className="gift-later">
+            <b>🎁 Бэлгийг нөөц ирэхэд хүргэнэ</b>
+            <span>
+              Одоо {available} ширхэг үлдсэн тул таны {qty} ширхэгийг одоо, {later === free ? "бэлгийг" : `бэлгийн ${later} ширхэгийг`} шинэ нөөц
+              ирмэгц нэмж хүргэнэ. Бэлэг танд заавал очно.
+            </span>
+          </div>
+        )}
         {limitMsg && (
           <p className="limit-msg">
             {stockLimited ? `Үлдэгдэл хүрэлцэхгүй: хамгийн ихдээ ${maxQty} ширхэг захиалах боломжтой.` : `Нэг захиалгад хамгийн ихдээ ${maxQty} ширхэг авах боломжтой.`}
@@ -116,7 +129,11 @@ export default function OrderForm({
       <div className="total">
         <span>
           Нийт дүн
-          {free > 0 && <small className="total-sub">Та {qty + free} ширхэг авна ({free} нь үнэгүй)</small>}
+          {free > 0 && (
+            <small className="total-sub">
+              Та {qty + free} ширхэг авна ({free} нь үнэгүй{later > 0 ? `, ${later} нь дараа` : ""})
+            </small>
+          )}
         </span>
         <b>{fmt(price * qty)}</b>
       </div>

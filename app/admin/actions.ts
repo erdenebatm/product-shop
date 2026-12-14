@@ -162,6 +162,26 @@ export async function setFulfillment(form: FormData) {
   redirect(back.startsWith("/admin") ? back : "/admin/orders");
 }
 
+/** Нөөц ирэхэд хүргэх бэлэг: on = хүргэсэн (нөөцөөс хасна), off = буцаах (нөөцөд нэмнэ) */
+export async function setGift(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "id", 64);
+  const back = str(form, "back", 300) || "/admin/orders?f=pre";
+  const sql = await db();
+  if (form.get("on") === "1") {
+    const r = (await sql`UPDATE orders SET gift_sent_at = now()
+      WHERE id = ${id} AND status = 'paid' AND free_later > 0 AND gift_sent_at IS NULL RETURNING free_later`) as { free_later: number }[];
+    if (r[0]) await consumeStock(r[0].free_later);
+  } else {
+    const r = (await sql`UPDATE orders SET gift_sent_at = NULL
+      WHERE id = ${id} AND gift_sent_at IS NOT NULL RETURNING free_later`) as { free_later: number }[];
+    if (r[0]) await restoreStock(r[0].free_later);
+  }
+  revalidatePath("/");
+  revalidatePath("/admin", "layout");
+  redirect(back.startsWith("/admin") ? back : "/admin/orders");
+}
+
 export async function testEmail() {
   await requireAdmin();
   const r = await sendAdminEmail("✅ Туршилтын имэйл", [["Мэдэгдэл", "Шинэ захиалга ирэхэд ийм имэйл очно."]]);

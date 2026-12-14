@@ -6,7 +6,7 @@ import { getProduct } from "@/lib/product";
 import { getProvider, callbackToken } from "@/lib/payments";
 import { baseUrl } from "@/lib/url";
 import { normPhone } from "@/lib/fulfillment";
-import { effectiveMaxQty, freeUnits } from "@/lib/promo";
+import { deferredFree, effectiveMaxQty, freeUnits } from "@/lib/promo";
 import { getAvailable } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
@@ -39,7 +39,11 @@ export async function POST(req: Request) {
   // Нөөц: урьдчилсан захиалгад хуваарилснаас бусдыг л зарна
   const { available } = await getAvailable();
   let isPreorder = false;
-  if (available !== null && quantity + freeQty > available) {
+  let freeLater = 0;
+  if (available !== null && quantity <= available) {
+    // Төлбөртэй ширхэг багтаж байна; бэлэг багтахгүй бол нөөц ирэхэд хүргэнэ
+    freeLater = deferredFree(quantity, available, { buy: product.promoBuy, free: product.promoFree });
+  } else if (available !== null) {
     if (available > 0) {
       return NextResponse.json({ error: `Үлдэгдэл хүрэлцэхгүй байна: ${available} ширхэг үлдсэн` }, { status: 409 });
     }
@@ -55,8 +59,8 @@ export async function POST(req: Request) {
   try {
     const sql = await db();
     await sql`
-      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name, is_preorder)
-      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name}, ${isPreorder})`;
+      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name, is_preorder, free_later)
+      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name}, ${isPreorder}, ${freeLater})`;
 
     const base = baseUrl(req);
     const invoice = await provider.createInvoice({

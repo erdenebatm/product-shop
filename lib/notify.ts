@@ -100,6 +100,7 @@ export async function notifyOrder(orderId: string, reason: "address" | "timeout"
       ["Утас", tel(o.phone)],
       ["Хаяг", o.address ? esc(o.address) : `<span style="color:#b42318">Оруулаагүй (15 мин болсон) — утсаар холбогдоно уу</span>`],
       ["Төлөв", o.is_preorder ? "Төлсөн · Урьдчилсан (нөөц ирэхэд хүргэнэ)" : "Төлсөн · Хүргэх"],
+      ...(o.free_later > 0 ? ([["Бэлэг", `<b style="color:#c2410c">🎁 ${o.free_later} ширхэгийг нөөц ирэхэд хүргэнэ</b>`]] as [string, string][]) : []),
     ]);
     if (!r.ok) {
       console.warn("Захиалгын имэйл илгээгдсэнгүй:", r.detail);
