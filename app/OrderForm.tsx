@@ -17,10 +17,13 @@ const fmt = (n: number) => new Intl.NumberFormat("mn-MN").format(n) + "₮";
 export default function OrderForm({
   price,
   maxQty,
+  stockLimited = false,
   promo,
 }: {
   price: number;
   maxQty: number;
+  /** Дээд тоо үлдэгдлээс шалтгаалж байгаа эсэх (мессежид) */
+  stockLimited?: boolean;
   promo: Promo;
 }) {
   const router = useRouter();
@@ -85,7 +88,11 @@ export default function OrderForm({
             className={qty >= maxQty ? "at-max" : undefined} aria-label="Нэмэх">+</button>
           {free > 0 && <span className="free-chip">🎁 +{free} үнэгүй</span>}
         </div>
-        {limitMsg && <p className="limit-msg">Нэг захиалгад хамгийн ихдээ {maxQty} ширхэг авах боломжтой.</p>}
+        {limitMsg && (
+          <p className="limit-msg">
+            {stockLimited ? `Үлдэгдэл хүрэлцэхгүй: хамгийн ихдээ ${maxQty} ширхэг захиалах боломжтой.` : `Нэг захиалгад хамгийн ихдээ ${maxQty} ширхэг авах боломжтой.`}
+          </p>
+        )}
         {promoActive(promo) && need > 0 && qty + need <= maxQty && (
           <button type="button" className="promo-nudge" onClick={() => setQ(qty + need)}>
             🎁 Дахиад {need} нэмбэл <b>{promo.free} нь үнэгүй</b>

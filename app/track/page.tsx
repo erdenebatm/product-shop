@@ -14,8 +14,7 @@ export default async function TrackPage() {
     <main className="wrap narrow">
       <NoSave />
       <header className="top">
-        <Link href="/" className="logo" style={{ color: "inherit", textDecoration: "none" }}>{shop.shopName}</Link>
-        {shop.contactPhone && <a href={`tel:${shop.contactPhone}`}>☎ {shop.contactPhone}</a>}
+        <Link href="/" className="back-link" aria-label="Нүүр хуудас">‹ {shop.shopName}</Link>
       </header>
       <TrackClient contactPhone={shop.contactPhone} />
     </main>

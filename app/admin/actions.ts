@@ -4,6 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { setSetting } from "@/lib/settings";
+import { setStock } from "@/lib/stock";
 import { del } from "@vercel/blob";
 import { MAX_MEDIA, getProduct, getShop, isBlobUrl, type Media, type Product } from "@/lib/product";
 import { endSession, passwordMatches, requireAdmin, startSession } from "@/lib/admin-auth";
@@ -63,6 +64,13 @@ export async function saveProduct(form: FormData) {
       : { promoBuy: 0, promoFree: 0 }),
   };
   await setSetting("product", next);
+
+  // Үлдэгдэл: зөвхөн админ утгыг өөрчилсөн үед хадгална (энэ хооронд төлбөрөөр хасагдсаныг дарж бичихгүй)
+  const stockRaw = str(form, "stock", 12).replace(/[\s,]/g, "");
+  if (stockRaw !== str(form, "stockOrig", 12)) {
+    const n = Math.round(Number(stockRaw));
+    await setStock(stockRaw === "" ? null : Number.isFinite(n) ? Math.max(0, Math.min(n, 1_000_000)) : null);
+  }
 
   // Ашиглагдахгүй болсон зураг, бичлэгийг цэвэрлэнэ
   const sql = await db();

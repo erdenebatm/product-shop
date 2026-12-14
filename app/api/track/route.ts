@@ -17,6 +17,9 @@ function view(o: Order, withId: boolean) {
     free: o.free_qty || 0,
     amount: o.amount,
     state: orderState(o),
+    paidAt: o.paid_at,
+    shippedAt: o.shipped_at,
+    deliveredAt: o.delivered_at,
     hasAddress: !!o.address,
   };
 }

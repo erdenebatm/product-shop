@@ -7,12 +7,16 @@ import { getProduct, getShop, mediaView, productImage } from "@/lib/product";
 import Link from "next/link";
 import Gallery from "./Gallery";
 import NoSave from "./NoSave";
-import { effectiveMaxQty, promoActive } from "@/lib/promo";
+import { effectiveMaxQty, maxPaidForStock, promoActive } from "@/lib/promo";
+import { getStock } from "@/lib/stock";
 import OrderForm from "./OrderForm";
 
 export default async function Home() {
-  const [product, shop] = await Promise.all([getProduct(), getShop()]);
+  const [product, shop, stock] = await Promise.all([getProduct(), getShop(), getStock()]);
   const promo = { buy: product.promoBuy, free: product.promoFree };
+  const baseMax = effectiveMaxQty(product.maxQty, promo);
+  const maxQty = maxPaidForStock(baseMax, stock, promo);
+  const soldOut = stock !== null && maxQty < 1;
   const media = product.media.length
     ? product.media.map(mediaView)
     : [{ kind: "image" as const, src: productImage(product), thumb: productImage(product) }];
@@ -49,6 +53,11 @@ export default async function Home() {
             <b>{formatMNT(product.price)}</b>
             {product.oldPrice && product.oldPrice > product.price && <s>{formatMNT(product.oldPrice)}</s>}
           </div>
+          {stock !== null && (
+            <p className={`stock ${soldOut ? "out" : stock <= 10 ? "low" : "ok"}`}>
+              {soldOut ? "Дууссан" : stock <= 10 ? `🔥 Сүүлийн ${stock} ширхэг` : "✓ Бэлэн байгаа"}
+            </p>
+          )}
           {product.features.length > 0 && (
             <ul className="features">
               {product.features.map((f) => (
@@ -56,10 +65,12 @@ export default async function Home() {
               ))}
             </ul>
           )}
-          {product.active ? (
-            <OrderForm price={product.price} maxQty={effectiveMaxQty(product.maxQty, promo)} promo={promo} />
-          ) : (
+          {!product.active ? (
             <p className="soldout">Одоогоор захиалга авахгүй байна. Удахгүй дахин нээгдэнэ.</p>
+          ) : soldOut ? (
+            <p className="soldout">Уучлаарай, бүтээгдэхүүн дууссан байна. Удахгүй дахин нийлүүлнэ.</p>
+          ) : (
+            <OrderForm price={product.price} maxQty={maxQty} stockLimited={maxQty < baseMax} promo={promo} />
           )}
         </section>
       </div>

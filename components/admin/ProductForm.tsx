@@ -11,7 +11,7 @@ function SaveButton() {
   return <button className="adm-btn" disabled={pending}>{pending ? "Хадгалж байна…" : "Хадгалах"}</button>;
 }
 
-export function ProductForm({ product, blobEnabled }: { product: Product; blobEnabled: boolean }) {
+export function ProductForm({ product, stock, blobEnabled }: { product: Product; stock: number | null; blobEnabled: boolean }) {
   const [price, setPrice] = useState(String(product.price));
   const [promoOn, setPromoOn] = useState(product.promoBuy > 0 && product.promoFree > 0);
   const p = Number(price.replace(/[\s,]/g, ""));
@@ -54,6 +54,17 @@ export function ProductForm({ product, blobEnabled }: { product: Product; blobEn
             <span>Давуу талууд <small>(мөр бүрт нэг)</small></span>
             <textarea name="features" defaultValue={product.features.join("\n")} rows={4} className="adm-input" />
           </label>
+          <div className="adm-stock">
+            <label className="adm-field">
+              <span>Үлдэгдэл <small>(хоосон = хязгааргүй)</small></span>
+              <input name="stock" defaultValue={stock ?? ""} inputMode="numeric" placeholder="Хязгааргүй" className="adm-input" />
+              <input type="hidden" name="stockOrig" value={stock ?? ""} />
+            </label>
+            <p className="adm-muted small">
+              Төлбөр төлөгдөх бүрт автоматаар хасагдана (урамшууллын үнэгүй ширхэг ч хасагдана).
+              {stock !== null && stock <= 0 && <b style={{ color: "#b42318" }}> Одоо дууссан — сайт захиалга авахгүй.</b>}
+            </p>
+          </div>
           <div className="adm-promo">
             <label className="adm-check" style={{ alignSelf: "start" }}>
               <input type="checkbox" name="promoOn" checked={promoOn} onChange={(e) => setPromoOn(e.target.checked)} />

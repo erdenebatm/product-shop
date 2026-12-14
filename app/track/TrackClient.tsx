@@ -2,16 +2,18 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { CUSTOMER_LABEL, STEPS, stepIndex, type OrderState } from "@/lib/fulfillment";
+import { CUSTOMER_LABEL, type OrderState } from "@/lib/fulfillment";
 
 type Row = {
-  id: string; no: string; createdAt: string; product: string | null;
-  quantity: number; free: number; amount: number; state: OrderState; hasAddress: boolean;
+  id: string; no: string; createdAt: string; product: string | null; quantity: number; free: number;
+  amount: number; state: OrderState; hasAddress: boolean;
+  paidAt: string | null; shippedAt: string | null; deliveredAt: string | null;
 };
 
 const fmt = (n: number) => new Intl.NumberFormat("mn-MN").format(n) + "₮";
 // Браузерын хэлнээс үл хамааран "12/10 23:45" (Улаанбаатарын цагаар)
-const dt = (s: string) => {
+const dt = (s: string | null) => {
+  if (!s) return "";
   const p = Object.fromEntries(
     new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Ulaanbaatar", month: "2-digit", day: "2-digit", hour: "2-digit", minute: "2-digit", hourCycle: "h23" })
       .formatToParts(new Date(s)).map((x) => [x.type, x.value])
@@ -19,19 +21,69 @@ const dt = (s: string) => {
   return `${p.month}/${p.day} ${p.hour}:${p.minute}`;
 };
 
-function Steps({ state }: { state: OrderState }) {
-  const si = stepIndex(state);
-  if (si < 0) return null;
+function Timeline({ o }: { o: Row }) {
+  if (o.state === "pending" || o.state === "cancelled") return null;
+  const steps = [
+    { label: "Төлбөр төлөгдсөн", at: o.paidAt, done: true },
+    { label: "Хүргэлтэнд гарсан", at: o.shippedAt, done: !!o.shippedAt || !!o.deliveredAt },
+    { label: "Хүргэгдсэн", at: o.deliveredAt, done: !!o.deliveredAt },
+  ];
+  const current = steps.filter((s) => s.done).length - 1;
   return (
-    <ol className="steps">
-      {STEPS.map((s, k) => <li key={s.key} className={k <= si ? "done" : undefined}>{s.label}</li>)}
+    <ol className="tl">
+      {steps.map((s, k) => (
+        <li key={s.label} className={`${s.done ? "done" : ""}${k === current && o.state !== "delivered" ? " now" : ""}`}>
+          <span className="tl-dot" aria-hidden="true" />
+          <span className="tl-label">{s.label}</span>
+          <span className="tl-at">{s.done ? dt(s.at) : k === current + 1 ? "Удахгүй" : ""}</span>
+        </li>
+      ))}
     </ol>
+  );
+}
+
+function OrderCard({ o, contactPhone, link }: { o: Row; contactPhone: string; link?: boolean }) {
+  const needAddr = o.state === "paid" && !o.hasAddress;
+  return (
+    <article className={`tcard ${o.state} fade-in`}>
+      <header className="tcard-head">
+        <div>
+          <div className="tcard-no">№ {o.no}</div>
+          <div className="tcard-date">{dt(o.createdAt)}</div>
+        </div>
+        <span className={`pill ${o.state}`}>{needAddr ? "Хаягаа оруулна уу" : CUSTOMER_LABEL[o.state]}</span>
+      </header>
+      <div className="tcard-prod">
+        <span>
+          {o.product} × {o.quantity}
+          {o.free > 0 && <span className="tcard-free">+{o.free} үнэгүй</span>}
+        </span>
+        <b>{fmt(o.amount)}</b>
+      </div>
+      <Timeline o={o} />
+      {o.state === "pending" && <p className="tcard-note">Төлбөр хийгдээгүй байна.</p>}
+      {needAddr &&
+        (link ? (
+          <Link href={`/order/${o.id}`} className="btn tcard-btn">Хүргэлтийн хаягаа оруулах</Link>
+        ) : (
+          <p className="warn-note">
+            Хүргэлтийн хаяг ирээгүй байна. Захиалга өгсөн утсан дээрээ хаягаа оруулна уу
+            {contactPhone ? `, эсвэл ${contactPhone} дугаарт холбогдоно уу` : ""}.
+          </p>
+        ))}
+      {link && !needAddr && o.state !== "pending" && (
+        <Link href={`/order/${o.id}`} className="tcard-link">Дэлгэрэнгүй →</Link>
+      )}
+      {link && o.state === "pending" && (
+        <Link href={`/order/${o.id}`} className="btn tcard-btn">Төлбөрөө төлөх</Link>
+      )}
+    </article>
   );
 }
 
 function Skeleton() {
   return (
-    <div className="card track-item sk">
+    <div className="tcard sk">
       <div className="sk-line w40" /><div className="sk-line w70" /><div className="sk-bar" />
     </div>
   );
@@ -44,18 +96,20 @@ export default function TrackClient({ contactPhone }: { contactPhone: string }) 
   const [error, setError] = useState("");
   const [mine, setMine] = useState<Row[]>([]);
   const reqId = useRef(0);
+  const resultsRef = useRef<HTMLDivElement>(null);
 
-  const search = useCallback(async (p: string) => {
+  const search = useCallback(async (p: string, scroll = false) => {
     const id = ++reqId.current;
     setLoading(true);
     setError("");
     try {
       const r = await fetch(`/api/track?phone=${encodeURIComponent(p)}`, { cache: "no-store" });
       const j = await r.json();
-      if (id !== reqId.current) return; // хуучин хариуг үл тооно
+      if (id !== reqId.current) return;
       if (!r.ok) throw new Error(j.error || "Алдаа гарлаа");
       setRows(j.orders);
       history.replaceState(null, "", `/track?phone=${encodeURIComponent(p)}`);
+      if (scroll) setTimeout(() => resultsRef.current?.scrollIntoView({ behavior: "smooth", block: "start" }), 50);
     } catch (e) {
       if (id === reqId.current) { setError(e instanceof Error ? e.message : "Алдаа гарлаа"); setRows(null); }
     } finally {
@@ -64,10 +118,8 @@ export default function TrackClient({ contactPhone }: { contactPhone: string }) 
   }, []);
 
   useEffect(() => {
-    // ?phone=... байвал (буцах, refresh) шууд хайна
     const p = new URLSearchParams(location.search).get("phone");
     if (p) { setPhone(p); search(p); }
-    // Энэ төхөөрөмж дээр хийсэн захиалгууд — нэг хүсэлтээр
     let ids: string[] = [];
     try { ids = JSON.parse(localStorage.getItem("my_orders") || "[]"); } catch {}
     if (ids.length) {
@@ -78,57 +130,60 @@ export default function TrackClient({ contactPhone }: { contactPhone: string }) 
 
   return (
     <>
-      <section className="card">
-        <h1 style={{ fontSize: 26 }}>Захиалга шалгах</h1>
-        <p className="muted" style={{ marginTop: 0 }}>Захиалга өгөхдөө оруулсан утасны дугаараа бичнэ үү.</p>
-        <form className="track-form" onSubmit={(e) => { e.preventDefault(); if (phone.trim()) search(phone.trim()); }}>
-          <input value={phone} onChange={(e) => setPhone(e.target.value)} required inputMode="tel" autoComplete="tel"
-            placeholder="99112233" aria-label="Утасны дугаар" />
-          <button className="btn" disabled={loading}>{loading ? <span className="spin" aria-label="Шалгаж байна" /> : "Шалгах"}</button>
+      <section className="track-hero">
+        <h1>Захиалга шалгах</h1>
+        <p>Захиалга өгөхдөө оруулсан утасны дугаараа бичнэ үү.</p>
+        <form
+          className="track-search"
+          onSubmit={(e) => {
+            e.preventDefault();
+            (document.activeElement as HTMLElement | null)?.blur(); // утасны гарыг хаана
+            if (phone.trim()) search(phone.trim(), true);
+          }}
+        >
+          <input value={phone} onChange={(e) => setPhone(e.target.value)} required type="tel" inputMode="tel"
+            autoComplete="tel" placeholder="Утасны дугаар" aria-label="Утасны дугаар" enterKeyHint="search" />
+          <button className="btn" disabled={loading}>
+            {loading ? <span className="spin" aria-label="Шалгаж байна" /> : "Шалгах"}
+          </button>
         </form>
-        {error && <p className="error">{error}</p>}
+        {error && <p className="error" style={{ marginTop: 10 }}>{error}</p>}
       </section>
 
-      {(loading || rows) && (
-        <section className="track-list" aria-live="polite">
-          {loading && !rows ? (
-            <><Skeleton /><Skeleton /></>
-          ) : rows && rows.length === 0 ? (
-            <div className="card fade-in"><p className="muted" style={{ margin: 0 }}>Энэ дугаараар захиалга олдсонгүй.</p></div>
-          ) : (
-            rows?.map((o, k) => (
-              <div className={`card track-item fade-in${loading ? " dim" : ""}`} key={o.id} style={{ animationDelay: `${k * 40}ms` }}>
-                <div className="track-head">
-                  <div>
-                    <b>№ {o.no}</b>
-                    <div className="muted">{dt(o.createdAt)} · {o.product} × {o.quantity}{o.free > 0 ? ` (+${o.free} үнэгүй)` : ""} · {fmt(o.amount)}</div>
-                  </div>
-                  <span className={`pill ${o.state}`}>{CUSTOMER_LABEL[o.state]}</span>
-                </div>
-                <Steps state={o.state} />
-                {o.state === "paid" && !o.hasAddress && (
-                  <p className="warn-note">
-                    Хүргэлтийн хаяг ирээгүй байна. Захиалга өгсөн утсан дээрээ төлбөрийн хуудсаа нээж хаягаа оруулна уу
-                    {contactPhone ? `, эсвэл ${contactPhone} дугаарт холбогдоно уу` : ""}.
-                  </p>
-                )}
-              </div>
-            ))
-          )}
+      {mine.length > 0 && !rows && (
+        <section className="track-sec">
+          <h2>Таны захиалгууд</h2>
+          <div className="track-list">
+            {mine.map((o) => <OrderCard key={o.id} o={o} contactPhone={contactPhone} link />)}
+          </div>
         </section>
       )}
 
-      {mine.length > 0 && (
-        <section className="card fade-in" style={{ marginTop: 16 }}>
-          <h2 style={{ marginTop: 0, fontSize: 18 }}>Энэ утсан дээр хийсэн захиалгууд</h2>
-          <div className="my-orders">
-            {mine.map((r) => (
-              <Link key={r.id} href={`/order/${r.id}`} className="my-order">
-                <b>№ {r.no}</b>
-                <span className={`pill ${r.state}`}>{r.state === "paid" && !r.hasAddress ? "Хаягаа оруулна уу" : CUSTOMER_LABEL[r.state]}</span>
-              </Link>
-            ))}
+      {(loading || rows) && (
+        <section className="track-sec" ref={resultsRef} aria-live="polite">
+          {rows && <h2>{rows.length ? `${rows.length} захиалга олдлоо` : "Захиалга олдсонгүй"}</h2>}
+          <div className="track-list">
+            {loading && !rows ? (
+              <><Skeleton /><Skeleton /></>
+            ) : rows && rows.length === 0 ? (
+              <div className="tcard fade-in"><p className="muted" style={{ margin: 0 }}>Энэ дугаараар захиалга олдсонгүй. Дугаараа шалгаад дахин оролдоно уу.</p></div>
+            ) : (
+              rows?.map((o) => {
+                const own = mine.find((m) => m.no === o.no);
+                return <OrderCard key={o.no} o={own ? { ...o, id: own.id } : o} contactPhone={contactPhone} link={!!own} />;
+              })
+            )}
           </div>
+        </section>
+      )}
+
+      {contactPhone && (
+        <section className="track-help">
+          <div>
+            <b>Асуух зүйл байна уу?</b>
+            <span>Бидэнтэй утсаар холбогдоорой</span>
+          </div>
+          <a href={`tel:${contactPhone}`} className="btn ghost">📞 {contactPhone}</a>
         </section>
       )}
     </>

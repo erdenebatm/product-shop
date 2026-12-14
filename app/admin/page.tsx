@@ -6,6 +6,7 @@ import { formatMNT } from "@/lib/config";
 import { requireAdmin } from "@/lib/admin-auth";
 import { sweepNotifications } from "@/lib/notify";
 import { getProduct, productImage } from "@/lib/product";
+import { getStock } from "@/lib/stock";
 import { orderState } from "@/lib/fulfillment";
 import { AdminShell, Card, NoAddress, Panel, StatusBadge, dt } from "@/components/admin/ui";
 import { FulfillButtons } from "@/components/admin/FulfillButtons";
@@ -45,7 +46,7 @@ export default async function Dashboard() {
   await requireAdmin();
   after(() => sweepNotifications().catch(() => {}));
   const sql = await db();
-  const [statsRows, toDeliver, shipping, product] = await Promise.all([
+  const [statsRows, toDeliver, shipping, product, stock] = await Promise.all([
     sql`
       WITH b AS (SELECT (date_trunc('day', now() AT TIME ZONE 'Asia/Ulaanbaatar') AT TIME ZONE 'Asia/Ulaanbaatar') AS d,
                         (date_trunc('month', now() AT TIME ZONE 'Asia/Ulaanbaatar') AT TIME ZONE 'Asia/Ulaanbaatar') AS m)
@@ -65,6 +66,7 @@ export default async function Dashboard() {
     sql`SELECT * FROM orders WHERE status = 'paid' AND shipped_at IS NULL AND delivered_at IS NULL ORDER BY paid_at LIMIT 8`,
     sql`SELECT * FROM orders WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL ORDER BY shipped_at LIMIT 8`,
     getProduct(),
+    getStock(),
   ]);
   const s = (statsRows as Stats[])[0];
 
@@ -110,9 +112,16 @@ export default async function Dashboard() {
             <div>
               <div className="adm-strong">{product.name}</div>
               <div className="adm-prod-price">{formatMNT(product.price)}</div>
-              <span className={`adm-badge ${product.active ? "delivered" : "cancelled"}`}>
-                {product.active ? "Худалдаанд" : "Зогсоосон"}
-              </span>
+              <div className="adm-row" style={{ gap: 6 }}>
+                <span className={`adm-badge ${product.active ? "delivered" : "cancelled"}`}>
+                  {product.active ? "Худалдаанд" : "Зогсоосон"}
+                </span>
+                {stock !== null && (
+                  <span className={`adm-badge ${stock <= 0 ? "noaddr" : stock <= 5 ? "paid" : "shipped"}`}>
+                    {stock <= 0 ? "Дууссан" : `Үлдэгдэл ${stock}`}
+                  </span>
+                )}
+              </div>
             </div>
           </div>
         </Panel>

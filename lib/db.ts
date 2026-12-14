@@ -123,6 +123,20 @@ export async function getOrder(id: string): Promise<Order | null> {
  */
 export async function markPaid(id: string): Promise<boolean> {
   const sql = await db();
-  const rows = (await sql`UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending' RETURNING id`) as { id: string }[];
-  return rows.length > 0;
+  const rows = (await sql`
+    UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending'
+    RETURNING quantity, free_qty`) as { quantity: number; free_qty: number }[];
+  if (!rows.length) return false;
+  // Үлдэгдлээс хасаад нүүр хуудсыг шинэчилнэ ("Сүүлийн N ширхэг", "Дууссан")
+  try {
+    const { consumeStock } = await import("./stock");
+    const left = await consumeStock(rows[0].quantity + (rows[0].free_qty || 0));
+    if (left !== null) {
+      const { revalidatePath } = await import("next/cache");
+      revalidatePath("/");
+    }
+  } catch (e) {
+    console.error("Үлдэгдэл хасахад алдаа:", e);
+  }
+  return true;
 }

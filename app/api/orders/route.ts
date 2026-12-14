@@ -7,6 +7,7 @@ import { getProvider, callbackToken } from "@/lib/payments";
 import { baseUrl } from "@/lib/url";
 import { normPhone } from "@/lib/fulfillment";
 import { effectiveMaxQty, freeUnits } from "@/lib/promo";
+import { getStock } from "@/lib/stock";
 
 export const dynamic = "force-dynamic";
 
@@ -35,6 +36,13 @@ export async function POST(req: Request) {
   const unitPrice = product.price;
   const amount = unitPrice * quantity;
   const freeQty = freeUnits(quantity, { buy: product.promoBuy, free: product.promoFree });
+  const stock = await getStock();
+  if (stock !== null && quantity + freeQty > stock) {
+    return NextResponse.json(
+      { error: stock <= 0 ? "Уучлаарай, бүтээгдэхүүн дууссан байна" : `Үлдэгдэл хүрэлцэхгүй байна: ${stock} ширхэг үлдсэн` },
+      { status: 409 }
+    );
+  }
   const id = crypto.randomUUID();
   const provider = getProvider();
 

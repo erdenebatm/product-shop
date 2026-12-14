@@ -25,3 +25,14 @@ export function effectiveMaxQty(maxQty: number, p: Promo) {
   const m = Number.isFinite(maxQty) && maxQty >= 1 ? Math.floor(maxQty) : 10;
   return promoActive(p) ? Math.max(m, p.buy) : m;
 }
+
+/** Үлдэгдэлд багтах хамгийн их төлбөртэй тоо (үнэгүй ширхэгийг оруулаад). stock = null бол хязгааргүй. */
+export function maxPaidForStock(maxQty: number, stock: number | null, p: Promo) {
+  if (stock === null) return maxQty;
+  let q = Math.min(maxQty, Math.max(0, stock));
+  while (q > 0 && q + freeUnits(q, p) > stock) q--;
+  return q;
+}
+
+/** Үлдэгдэл гэж тооцох ширхэг: төлбөртэй + үнэгүй */
+export const unitsFor = (qty: number, p: Promo) => qty + freeUnits(qty, p);
