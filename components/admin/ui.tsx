@@ -10,7 +10,7 @@ export type AdminSection = "dashboard" | "orders" | "product" | "settings";
 const NAV: { key: AdminSection; href: string; label: string; short: string; icon: IconName }[] = [
   { key: "dashboard", href: "/admin", label: "Хянах самбар", short: "Самбар", icon: "dashboard" },
   { key: "orders", href: "/admin/orders", label: "Захиалгууд", short: "Захиалга", icon: "orders" },
-  { key: "product", href: "/admin/product", label: "Бүтээгдэхүүн", short: "Бараа", icon: "product" },
+  { key: "product", href: "/admin/products", label: "Бүтээгдэхүүн", short: "Бараа", icon: "product" },
   { key: "settings", href: "/admin/settings", label: "Тохиргоо", short: "Тохиргоо", icon: "settings" },
 ];
 

@@ -15,6 +15,7 @@ function rememberOrder(id: string) {
 const fmt = (n: number) => new Intl.NumberFormat("mn-MN").format(n) + "₮";
 
 export default function OrderForm({
+  productId,
   price,
   maxQty,
   stockLimited = false,
@@ -22,6 +23,7 @@ export default function OrderForm({
   promo,
   preorder,
 }: {
+  productId: string;
   price: number;
   maxQty: number;
   /** Дээд тоо үлдэгдлээс шалтгаалж байгаа эсэх (мессежид) */
@@ -68,6 +70,7 @@ export default function OrderForm({
           phone: f.get("phone"),
           quantity: qty,
           preorder: !!preorder,
+          productId,
         }),
       });
       const j = await res.json();

@@ -23,6 +23,7 @@ export type Order = {
   /** Нөөц хүрэлцээгүй тул дараа (нөөц ирэхэд) хүргэх бэлгийн ширхэг */
   free_later: number;
   gift_sent_at: string | null;
+  product_id: string | null;
   unit_price: number;
   amount: number;
   status: "pending" | "paid" | "cancelled";
@@ -45,8 +46,13 @@ export type PaymentData = {
 
 let schemaReady: Promise<void> | null = null;
 
+/** Бүтээгдэхүүний богино id (URL-д /p/<id>) */
+export function newProductId() {
+  return globalThis.crypto.randomUUID().replace(/-/g, "").slice(0, 8);
+}
+
 // Хүснэгтийн бүтэц өөрчлөгдөх бүрт нэмэгдүүлнэ. Таарч байвал DDL-ийг алгасна (1 query).
-const SCHEMA_VERSION = 8;
+const SCHEMA_VERSION = 9;
 
 // Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
 export function ensureSchema() {
@@ -103,6 +109,33 @@ export function ensureSchema() {
           data TEXT NOT NULL,
           created_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
+      // v9: олон бүтээгдэхүүн
+      await sql`
+        CREATE TABLE IF NOT EXISTS products (
+          id TEXT PRIMARY KEY,
+          slug TEXT NOT NULL UNIQUE,
+          placement TEXT NOT NULL DEFAULT 'other',
+          sort INTEGER NOT NULL DEFAULT 0,
+          stock INTEGER,
+          deleted BOOLEAN NOT NULL DEFAULT false,
+          data JSONB NOT NULL,
+          created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+          updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+        )`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_id TEXT`;
+      await sql`CREATE INDEX IF NOT EXISTS orders_product_idx ON orders (product_id)`;
+      // Өмнөх ганц бүтээгдэхүүнийг (settings.product + settings.stock) нүүр хуудасны бүтээгдэхүүн болгон шилжүүлнэ
+      const cnt = (await sql`SELECT count(*)::int AS n FROM products`) as { n: number }[];
+      if (!cnt[0]?.n) {
+        const old = (await sql`SELECT key, value FROM settings WHERE key IN ('product', 'stock')`) as { key: string; value: unknown }[];
+        const data = old.find((r) => r.key === "product")?.value ?? {};
+        const st = old.find((r) => r.key === "stock")?.value;
+        const pid = newProductId();
+        await sql`
+          INSERT INTO products (id, slug, placement, sort, stock, data)
+          VALUES (${pid}, ${pid}, 'home', 0, ${typeof st === "number" ? st : null}, ${JSON.stringify(data)}::jsonb)`;
+        await sql`UPDATE orders SET product_id = ${pid} WHERE product_id IS NULL`;
+      }
       await sql`
         INSERT INTO settings (key, value) VALUES ('schema_version', ${JSON.stringify(SCHEMA_VERSION)}::jsonb)
         ON CONFLICT (key) DO UPDATE SET value = EXCLUDED.value, updated_at = now()`;
@@ -133,7 +166,7 @@ export async function markPaid(id: string): Promise<boolean> {
   const sql = await db();
   const rows = (await sql`
     UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending'
-    RETURNING quantity, free_qty, is_preorder, free_later`) as { quantity: number; free_qty: number; is_preorder: boolean; free_later: number }[];
+    RETURNING quantity, free_qty, is_preorder, free_later, product_id`) as { quantity: number; free_qty: number; is_preorder: boolean; free_later: number; product_id: string | null }[];
   if (!rows.length) return false;
   // Урьдчилсан захиалга нөөцөөс одоо хасагдахгүй — хүргэлтэнд гаргах үед хасагдана
   if (rows[0].is_preorder) return true;
@@ -141,10 +174,11 @@ export async function markPaid(id: string): Promise<boolean> {
   try {
     const { consumeStock } = await import("./stock");
     // Дараа хүргэх бэлгийг одоо хасахгүй (нөөц ирж "Бэлэг хүргэсэн" болгоход хасна)
-    const left = await consumeStock(rows[0].quantity + (rows[0].free_qty || 0) - (rows[0].free_later || 0));
+    const r = rows[0];
+    const left = r.product_id ? await consumeStock(r.product_id, r.quantity + (r.free_qty || 0) - (r.free_later || 0)) : null;
     if (left !== null) {
       const { revalidatePath } = await import("next/cache");
-      revalidatePath("/");
+      revalidatePath("/", "layout");
     }
   } catch (e) {
     console.error("Үлдэгдэл хасахад алдаа:", e);

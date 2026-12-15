@@ -2,7 +2,7 @@ import { notFound } from "next/navigation";
 import QRCode from "qrcode";
 import { getOrder } from "@/lib/db";
 import { formatMNT } from "@/lib/config";
-import { getProduct, getShop } from "@/lib/product";
+import { getShop } from "@/lib/product";
 import PaymentStatus from "./PaymentStatus";
 import NoSave from "@/app/NoSave";
 import { customerLabel, orderState } from "@/lib/fulfillment";
@@ -13,7 +13,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
   const { id } = await params;
   const order = await getOrder(id);
   if (!order) notFound();
-  const [product, shop] = await Promise.all([getProduct(), getShop()]);
+  const shop = await getShop();
 
   const pd = order.payment_data || {};
   let qrSrc: string | null = null;
@@ -42,7 +42,7 @@ export default async function OrderPage({ params }: { params: Promise<{ id: stri
             {order.is_preorder && (
               <div><span className="muted">Төрөл</span><span className="pre-tag">⏳ Урьдчилсан захиалга</span></div>
             )}
-            <div><span className="muted">Бүтээгдэхүүн</span><span>{order.product_name || product.name} × {order.quantity}</span></div>
+            <div><span className="muted">Бүтээгдэхүүн</span><span>{order.product_name || "Бүтээгдэхүүн"} × {order.quantity}</span></div>
             {order.free_qty > 0 && <div><span className="muted">Урамшуулал</span><span className="free-chip">🎁 +{order.free_qty} үнэгүй</span></div>}
             {order.free_later > 0 && (
               <div>

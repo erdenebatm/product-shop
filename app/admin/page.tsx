@@ -5,8 +5,7 @@ import { db, type Order } from "@/lib/db";
 import { formatMNT } from "@/lib/config";
 import { requireAdmin } from "@/lib/admin-auth";
 import { sweepNotifications } from "@/lib/notify";
-import { getProduct, productImage } from "@/lib/product";
-import { getStock } from "@/lib/stock";
+import { listProducts, productImage, type ProductRow } from "@/lib/product";
 import { orderState } from "@/lib/fulfillment";
 import { AdminShell, Card, NoAddress, Panel, StatusBadge, dt } from "@/components/admin/ui";
 import { FulfillButtons, GiftButton } from "@/components/admin/FulfillButtons";
@@ -50,7 +49,7 @@ export default async function Dashboard() {
   await requireAdmin();
   after(() => sweepNotifications().catch(() => {}));
   const sql = await db();
-  const [statsRows, toDeliver, preorders, shipping, product, stock] = await Promise.all([
+  const [statsRows, toDeliver, preorders, shipping, productsRaw] = await Promise.all([
     sql`
       WITH b AS (SELECT (date_trunc('day', now() AT TIME ZONE 'Asia/Ulaanbaatar') AT TIME ZONE 'Asia/Ulaanbaatar') AS d,
                         (date_trunc('month', now() AT TIME ZONE 'Asia/Ulaanbaatar') AT TIME ZONE 'Asia/Ulaanbaatar') AS m)
@@ -76,10 +75,10 @@ export default async function Dashboard() {
           OR (NOT is_preorder AND free_later > 0 AND gift_sent_at IS NULL))
         ORDER BY paid_at LIMIT 8`,
     sql`SELECT * FROM orders WHERE status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL ORDER BY shipped_at LIMIT 8`,
-    getProduct(),
-    getStock(),
+    listProducts(),
   ]);
   const s = (statsRows as Stats[])[0];
+  const products = productsRaw as ProductRow[];
 
   const stages = [
     { href: "/admin/orders?f=deliver", label: "Хүргэх", n: s.to_deliver, tone: "paid", sub: s.no_addr > 0 ? `${s.no_addr} хаяггүй` : "Шинэ, төлсөн" },
@@ -123,25 +122,33 @@ export default async function Dashboard() {
           </Panel>
         </div>
 
-        <Panel title="Бүтээгдэхүүн" action={<Link href="/admin/product" className="adm-link">Засах →</Link>}>
-          <div className="adm-prod">
-            {/* eslint-disable-next-line @next/next/no-img-element */}
-            <img src={productImage(product)} alt="" />
-            <div>
-              <div className="adm-strong">{product.name}</div>
-              <div className="adm-prod-price">{formatMNT(product.price)}</div>
-              <div className="adm-row" style={{ gap: 6 }}>
-                <span className={`adm-badge ${product.active ? "delivered" : "cancelled"}`}>
-                  {product.active ? "Худалдаанд" : "Зогсоосон"}
-                </span>
-                {stock !== null && (
-                  <span className={`adm-badge ${stock <= 0 ? "noaddr" : stock <= 5 ? "paid" : "shipped"}`}>
-                    {stock <= 0 ? "Дууссан" : `Үлдэгдэл ${stock}`}
+        <Panel title={`Бүтээгдэхүүн (${products.length})`} action={<Link href="/admin/products" className="adm-link">Бүгд →</Link>}>
+          {products.length === 0 ? (
+            <p className="adm-empty">Бүтээгдэхүүн алга.</p>
+          ) : (
+            <div className="adm-plist">
+              {products.slice(0, 6).map((p) => (
+                <Link key={p.id} href={`/admin/products/${p.id}`} className="adm-prow">
+                  <span className="adm-prow-main">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img src={productImage(p)} alt="" />
+                    <span className="adm-prow-info">
+                      <span className="adm-strong adm-clip">{p.placement === "home" ? "🏠 " : ""}{p.name}</span>
+                      <span className="adm-prow-meta">
+                        <b>{formatMNT(p.price)}</b>
+                        {!p.active && <span className="adm-badge cancelled">Нуусан</span>}
+                        {p.stock !== null && (
+                          <span className={`adm-badge ${p.stock <= 0 ? "noaddr" : p.stock <= 5 ? "paid" : "shipped"}`}>
+                            {p.stock <= 0 ? "Дууссан" : `Үлдэгдэл ${p.stock}`}
+                          </span>
+                        )}
+                      </span>
+                    </span>
                   </span>
-                )}
-              </div>
+                </Link>
+              ))}
             </div>
-          </div>
+          )}
         </Panel>
       </div>
     </AdminShell>

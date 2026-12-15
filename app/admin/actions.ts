@@ -7,7 +7,10 @@ import { setSetting } from "@/lib/settings";
 import { consumeStock, restoreStock, setStock } from "@/lib/stock";
 import type { Order } from "@/lib/db";
 import { del } from "@vercel/blob";
-import { MAX_MEDIA, getProduct, getShop, isBlobUrl, type Media, type Product } from "@/lib/product";
+import {
+  MAX_MEDIA, createProductRow, deleteProductRow, getProductById, getShop, isBlobUrl, moveProductRow, saveProductRow,
+  type Media, type Product,
+} from "@/lib/product";
 import { endSession, passwordMatches, requireAdmin, startSession } from "@/lib/admin-auth";
 import { getProvider } from "@/lib/payments";
 import { minupayHealth } from "@/lib/payments/minu";
@@ -31,20 +34,22 @@ export async function logout() {
 
 export async function saveProduct(form: FormData) {
   await requireAdmin();
+  const id = str(form, "id", 32);
+  const prev = await getProductById(id);
+  if (!prev) redirect("/admin/products?e=" + encodeURIComponent("Бүтээгдэхүүн олдсонгүй"));
+  const back = `/admin/products/${id}`;
   const price = Math.round(Number(str(form, "price").replace(/[\s,]/g, "")));
   const oldRaw = str(form, "oldPrice").replace(/[\s,]/g, "");
   const oldPrice = oldRaw ? Math.round(Number(oldRaw)) : null;
   const maxQty = Math.round(Number(str(form, "maxQty") || 10));
   const name = str(form, "name", 120);
 
-  if (!name) redirect("/admin/product?e=" + encodeURIComponent("Нэрээ оруулна уу"));
-  if (!Number.isFinite(price) || price < 1 || price > 100_000_000)
-    redirect("/admin/product?e=" + encodeURIComponent("Үнэ буруу байна"));
+  if (!name) redirect(back + "?e=" + encodeURIComponent("Нэрээ оруулна уу"));
+  if (!Number.isFinite(price) || price < 1 || price > 100_000_000) redirect(back + "?e=" + encodeURIComponent("Үнэ буруу байна"));
   if (oldPrice !== null && (!Number.isFinite(oldPrice) || oldPrice < 0))
-    redirect("/admin/product?e=" + encodeURIComponent("Хуучин үнэ буруу байна"));
+    redirect(back + "?e=" + encodeURIComponent("Хуучин үнэ буруу байна"));
 
   const media = parseMedia(str(form, "media", 20000));
-  const prev = await getProduct();
   const next: Product = {
     name,
     tagline: str(form, "tagline", 200),
@@ -66,28 +71,66 @@ export async function saveProduct(form: FormData) {
       ? { promoBuy: clampInt(str(form, "promoBuy"), 1, 99, 2), promoFree: clampInt(str(form, "promoFree"), 1, 99, 1) }
       : { promoBuy: 0, promoFree: 0 }),
   };
-  await setSetting("product", next);
+  await saveProductRow(id, next, form.get("placement") === "home" ? "home" : "other");
 
   // Үлдэгдэл: зөвхөн админ утгыг өөрчилсөн үед хадгална (энэ хооронд төлбөрөөр хасагдсаныг дарж бичихгүй)
   const stockRaw = str(form, "stock", 12).replace(/[\s,]/g, "");
   if (stockRaw !== str(form, "stockOrig", 12)) {
     const n = Math.round(Number(stockRaw));
-    await setStock(stockRaw === "" ? null : Number.isFinite(n) ? Math.max(0, Math.min(n, 1_000_000)) : null);
+    await setStock(id, stockRaw === "" ? null : Number.isFinite(n) ? Math.max(0, Math.min(n, 1_000_000)) : null);
   }
 
-  // Ашиглагдахгүй болсон зураг, бичлэгийг цэвэрлэнэ
-  const sql = await db();
-  const ids = media.flatMap((m) => (m.type === "image" ? [m.id] : []));
-  if (ids.length) await sql`DELETE FROM images WHERE NOT (id = ANY(${ids}))`;
-  else await sql`DELETE FROM images`;
-  const keep = new Set(media.flatMap((m) => (m.type === "video" ? [m.url] : [])));
-  const gone = prev.media.flatMap((m) => (m.type === "video" && !keep.has(m.url) ? [m.url] : []));
-  if (gone.length && process.env.BLOB_READ_WRITE_TOKEN) {
-    await del(gone).catch((e) => console.error("Blob устгахад алдаа:", e));
-  }
+  // Энэ бүтээгдэхүүнээс хасагдсан зураг, бичлэгийг л цэвэрлэнэ (бусад бүтээгдэхүүнийхэд хүрэхгүй)
+  await cleanupMedia(prev!.media, media);
 
   revalidatePath("/", "layout");
-  redirect("/admin/product?m=saved");
+  redirect(back + "?m=saved");
+}
+
+async function cleanupMedia(before: Media[], after: Media[]) {
+  const keepImg = new Set(after.flatMap((m) => (m.type === "image" ? [m.id] : [])));
+  const goneImg = before.flatMap((m) => (m.type === "image" && !keepImg.has(m.id) ? [m.id] : []));
+  if (goneImg.length) {
+    const sql = await db();
+    await sql`DELETE FROM images WHERE id = ANY(${goneImg})`;
+  }
+  const keepVid = new Set(after.flatMap((m) => (m.type === "video" ? [m.url] : [])));
+  const goneVid = before.flatMap((m) => (m.type === "video" && !keepVid.has(m.url) ? [m.url] : []));
+  if (goneVid.length && process.env.BLOB_READ_WRITE_TOKEN) {
+    await del(goneVid).catch((e) => console.error("Blob устгахад алдаа:", e));
+  }
+}
+
+export async function createProduct() {
+  await requireAdmin();
+  const id = await createProductRow();
+  revalidatePath("/", "layout");
+  redirect(`/admin/products/${id}?m=new`);
+}
+
+export async function deleteProduct(form: FormData) {
+  await requireAdmin();
+  const id = str(form, "id", 32);
+  const p = await getProductById(id);
+  if (p) {
+    await deleteProductRow(id);
+    await cleanupMedia(p.media, []);
+    // Нүүр хуудсанд бүтээгдэхүүн үлдээгүй бол дараагийнхыг нүүр болгоно
+    const sql = await db();
+    await sql`
+      UPDATE products SET placement = 'home'
+      WHERE id = (SELECT id FROM products WHERE NOT deleted ORDER BY sort, created_at LIMIT 1)
+        AND NOT EXISTS (SELECT 1 FROM products WHERE placement = 'home' AND NOT deleted)`;
+  }
+  revalidatePath("/", "layout");
+  redirect("/admin/products?m=deleted");
+}
+
+export async function moveProduct(form: FormData) {
+  await requireAdmin();
+  await moveProductRow(str(form, "id", 32), form.get("dir") === "up" ? -1 : 1);
+  revalidatePath("/", "layout");
+  redirect("/admin/products");
 }
 
 function clampInt(v: string, min: number, max: number, dflt: number) {
@@ -146,7 +189,7 @@ export async function setFulfillment(form: FormData) {
                   WHERE id = ${id} AND status = 'paid' AND delivered_at IS NULL
                   RETURNING *, (shipped_at = delivered_at) AS first_ship`) as (Order & { first_ship?: boolean })[];
     const o = rows[0];
-    if (o?.is_preorder && (step === "ship" || o.first_ship)) await consumeStock(units(o));
+    if (o?.is_preorder && o.product_id && (step === "ship" || o.first_ship)) await consumeStock(o.product_id, units(o));
   } else if (step === "undo") {
     const before = (await sql`SELECT * FROM orders WHERE id = ${id}`) as Order[];
     await sql`UPDATE orders SET
@@ -155,10 +198,9 @@ export async function setFulfillment(form: FormData) {
       WHERE id = ${id}`;
     // Урьдчилсан захиалгыг "хүргэлтэнд гарсан" → "хүргэх" болгоход нөөцийг буцаана
     const b = before[0];
-    if (b?.is_preorder && b.shipped_at && !b.delivered_at) await restoreStock(units(b));
+    if (b?.is_preorder && b.product_id && b.shipped_at && !b.delivered_at) await restoreStock(b.product_id, units(b));
   }
-  revalidatePath("/");
-  revalidatePath("/admin", "layout");
+  revalidatePath("/", "layout");
   redirect(back.startsWith("/admin") ? back : "/admin/orders");
 }
 
@@ -170,15 +212,14 @@ export async function setGift(form: FormData) {
   const sql = await db();
   if (form.get("on") === "1") {
     const r = (await sql`UPDATE orders SET gift_sent_at = now()
-      WHERE id = ${id} AND status = 'paid' AND free_later > 0 AND gift_sent_at IS NULL RETURNING free_later`) as { free_later: number }[];
-    if (r[0]) await consumeStock(r[0].free_later);
+      WHERE id = ${id} AND status = 'paid' AND free_later > 0 AND gift_sent_at IS NULL RETURNING free_later, product_id`) as { free_later: number; product_id: string | null }[];
+    if (r[0]?.product_id) await consumeStock(r[0].product_id, r[0].free_later);
   } else {
     const r = (await sql`UPDATE orders SET gift_sent_at = NULL
-      WHERE id = ${id} AND gift_sent_at IS NOT NULL RETURNING free_later`) as { free_later: number }[];
-    if (r[0]) await restoreStock(r[0].free_later);
+      WHERE id = ${id} AND gift_sent_at IS NOT NULL RETURNING free_later, product_id`) as { free_later: number; product_id: string | null }[];
+    if (r[0]?.product_id) await restoreStock(r[0].product_id, r[0].free_later);
   }
-  revalidatePath("/");
-  revalidatePath("/admin", "layout");
+  revalidatePath("/", "layout");
   redirect(back.startsWith("/admin") ? back : "/admin/orders");
 }
 

@@ -51,7 +51,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
           OR (${f} = 'shipped' AND status = 'paid' AND shipped_at IS NOT NULL AND delivered_at IS NULL)
           OR (${f} = 'delivered' AND status = 'paid' AND delivered_at IS NOT NULL)
           OR (${f} = 'pending' AND status = 'pending'))
-        AND (${q} = '' OR phone LIKE ${like} OR coalesce(address, '') ILIKE ${like} OR id LIKE ${idLike})
+        AND (${q} = '' OR phone LIKE ${like} OR coalesce(address, '') ILIKE ${like} OR coalesce(product_name, '') ILIKE ${like} OR id LIKE ${idLike})
       ORDER BY CASE WHEN ${f} = 'pre' THEN extract(epoch FROM paid_at) ELSE -extract(epoch FROM coalesce(paid_at, created_at)) END
       LIMIT 300`,
     sql`
@@ -65,7 +65,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
         count(*) FILTER (WHERE status = 'pending')::int AS pending,
         count(*)::int AS "all"
       FROM orders
-      WHERE (${q} = '' OR phone LIKE ${like} OR coalesce(address, '') ILIKE ${like} OR id LIKE ${idLike})`,
+      WHERE (${q} = '' OR phone LIKE ${like} OR coalesce(address, '') ILIKE ${like} OR coalesce(product_name, '') ILIKE ${like} OR id LIKE ${idLike})`,
   ]);
   const list = rows as Order[];
   const counts = (countRows as Record<FilterKey, number>[])[0];
@@ -87,7 +87,7 @@ export default async function OrdersPage({ searchParams }: { searchParams: Promi
       <form className="adm-search wide">
         <input type="hidden" name="f" value={f} />
         <Icon name="search" size={16} />
-        <input name="q" defaultValue={q} placeholder="Утас, хаяг, захиалгын №" inputMode="search" />
+        <input name="q" defaultValue={q} placeholder="Утас, хаяг, бүтээгдэхүүн, №" inputMode="search" />
         {q && <Link href={`/admin/orders?f=${f}`} className="adm-search-x" aria-label="Цэвэрлэх">✕</Link>}
       </form>
 

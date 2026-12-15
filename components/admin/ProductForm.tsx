@@ -3,7 +3,8 @@
 import { useState } from "react";
 import { useFormStatus } from "react-dom";
 import { saveProduct } from "@/app/admin/actions";
-import type { Product } from "@/lib/product";
+import type { ProductRow } from "@/lib/product";
+import { deleteProduct } from "@/app/admin/actions";
 import { MediaManager } from "./MediaManager";
 
 function SaveButton() {
@@ -11,13 +12,14 @@ function SaveButton() {
   return <button className="adm-btn" disabled={pending}>{pending ? "Хадгалж байна…" : "Хадгалах"}</button>;
 }
 
-export function ProductForm({ product, stock, reserved, blobEnabled }: { product: Product; stock: number | null; reserved: number; blobEnabled: boolean }) {
+export function ProductForm({ product, stock, reserved, blobEnabled }: { product: ProductRow; stock: number | null; reserved: number; blobEnabled: boolean }) {
   const [price, setPrice] = useState(String(product.price));
   const [promoOn, setPromoOn] = useState(product.promoBuy > 0 && product.promoFree > 0);
   const p = Number(price.replace(/[\s,]/g, ""));
 
   return (
     <form action={saveProduct} className="adm-form-grid">
+      <input type="hidden" name="id" value={product.id} />
 
       <section className="adm-panel">
         <div className="adm-panel-head"><h2>Зураг ба бичлэг</h2></div>
@@ -27,6 +29,19 @@ export function ProductForm({ product, stock, reserved, blobEnabled }: { product
       <section className="adm-panel">
         <div className="adm-panel-head"><h2>Мэдээлэл</h2></div>
         <div className="adm-fields">
+          <div className="adm-field">
+            <span>Сайт дээр хаана харагдах вэ?</span>
+            <div className="adm-place">
+              <label>
+                <input type="radio" name="placement" value="home" defaultChecked={product.placement === "home"} />
+                <span><b>🏠 Нүүр хуудас</b><small>Сайт нээгдэхэд шууд гарна (нэг л бүтээгдэхүүн)</small></span>
+              </label>
+              <label>
+                <input type="radio" name="placement" value="other" defaultChecked={product.placement !== "home"} />
+                <span><b>🛍 Бусад бүтээгдэхүүн</b><small>&quot;Бусад бүтээгдэхүүн&quot; жагсаалтад</small></span>
+              </label>
+            </div>
+          </div>
           <label className="adm-field">
             <span>Нэр</span>
             <input name="name" defaultValue={product.name} required maxLength={120} className="adm-input" />
@@ -114,7 +129,20 @@ export function ProductForm({ product, stock, reserved, blobEnabled }: { product
         </div>
         <div className="adm-form-foot">
           <SaveButton />
-          <a href="/" target="_blank" className="adm-link">Сайт дээр харах →</a>
+          <a href={product.placement === "home" ? "/" : `/p/${product.slug}`} target="_blank" className="adm-link">Сайт дээр харах →</a>
+        </div>
+        <div className="adm-danger">
+          <button
+            type="submit"
+            formAction={deleteProduct}
+            formNoValidate
+            className="adm-btn-sm ghost danger"
+            onClick={(e) => {
+              if (!confirm(`"${product.name}" бүтээгдэхүүнийг устгах уу? Захиалгын түүх хадгалагдана.`)) e.preventDefault();
+            }}
+          >
+            Бүтээгдэхүүнийг устгах
+          </button>
         </div>
       </section>
     </form>

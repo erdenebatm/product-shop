@@ -27,7 +27,7 @@ export function OrderList({ rows, back, showActions = true }: { rows: Order[]; b
       <div className="adm-table-wrap only-desktop">
         <table className="adm-table">
           <thead>
-            <tr><th>Огноо</th><th>№</th><th>Утас</th><th>Хаяг</th><th>Тоо</th><th>Дүн</th><th>Төлөв</th>{showActions && <th></th>}</tr>
+            <tr><th>Огноо</th><th>№</th><th>Утас</th><th>Хаяг</th><th>Бүтээгдэхүүн</th><th>Дүн</th><th>Төлөв</th>{showActions && <th></th>}</tr>
           </thead>
           <tbody>
             {rows.map((o) => {
@@ -38,7 +38,11 @@ export function OrderList({ rows, back, showActions = true }: { rows: Order[]; b
                   <td className="mono">{o.id.slice(0, 8).toUpperCase()}</td>
                   <td className="nowrap"><a href={`tel:${o.phone}`} className="adm-strong">{o.phone}</a></td>
                   <td className="addr">{o.address || (st !== "pending" ? <NoAddress /> : <span className="adm-muted">—</span>)}</td>
-                  <td className="nowrap"><Qty o={o} />{o.free_later > 0 && o.status === "paid" && <div style={{ marginTop: 4 }}><GiftTag o={o} /></div>}</td>
+                  <td>
+                    <div className="adm-pname">{o.product_name}</div>
+                    <span className="nowrap"><Qty o={o} /></span>
+                    {o.free_later > 0 && o.status === "paid" && <div style={{ marginTop: 4 }}><GiftTag o={o} /></div>}
+                  </td>
                   <td className="nowrap adm-strong">{formatMNT(o.amount)}</td>
                   <td>{o.is_preorder && st === "paid" ? <span className="adm-badge pre">⏳ Урьдчилсан</span> : <StatusBadge state={st} />}</td>
                   {showActions && (
@@ -71,7 +75,7 @@ export function OrderList({ rows, back, showActions = true }: { rows: Order[]; b
                 {o.address ? <>📍 {o.address}</> : st !== "pending" ? <NoAddress /> : <span className="adm-muted small">Төлбөр хийгдээгүй</span>}
               </div>
               <div className="adm-ocard-meta">
-                <span><Qty o={o} /></span>
+                <span><span className="adm-pname">{o.product_name}</span> · <Qty o={o} /></span>
                 <b>{formatMNT(o.amount)}</b>
               </div>
               <GiftTag o={o} />

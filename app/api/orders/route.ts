@@ -2,7 +2,7 @@ import { NextResponse, after } from "next/server";
 import { sweepNotifications } from "@/lib/notify";
 import crypto from "crypto";
 import { db } from "@/lib/db";
-import { getProduct } from "@/lib/product";
+import { getHomeProduct, getProductById } from "@/lib/product";
 import { getProvider, callbackToken } from "@/lib/payments";
 import { baseUrl } from "@/lib/url";
 import { normPhone } from "@/lib/fulfillment";
@@ -24,7 +24,8 @@ export async function POST(req: Request) {
   // Хаягийг төлбөр амжилттай болсны дараа асууна (/api/orders/[id]/address)
   const phone = normPhone(clean(body.phone, 20));
   const quantity = Math.floor(Number(body.quantity));
-  const product = await getProduct();
+  const product = typeof body.productId === "string" && body.productId ? await getProductById(body.productId) : await getHomeProduct();
+  if (!product) return NextResponse.json({ error: "Бүтээгдэхүүн олдсонгүй" }, { status: 404 });
   if (!product.active) return NextResponse.json({ error: "Одоогоор захиалга авахгүй байна" }, { status: 400 });
 
   if (!/^\+?\d{8,12}$/.test(phone)) return NextResponse.json({ error: "Утасны дугаар буруу байна" }, { status: 400 });
@@ -37,7 +38,7 @@ export async function POST(req: Request) {
   const amount = unitPrice * quantity;
   const freeQty = freeUnits(quantity, { buy: product.promoBuy, free: product.promoFree });
   // Нөөц: урьдчилсан захиалгад хуваарилснаас бусдыг л зарна
-  const { available } = await getAvailable();
+  const { available } = await getAvailable(product);
   let isPreorder = false;
   let freeLater = 0;
   if (available !== null && quantity <= available) {
@@ -59,8 +60,8 @@ export async function POST(req: Request) {
   try {
     const sql = await db();
     await sql`
-      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name, is_preorder, free_later)
-      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name}, ${isPreorder}, ${freeLater})`;
+      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name, is_preorder, free_later, product_id)
+      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name}, ${isPreorder}, ${freeLater}, ${product.id})`;
 
     const base = baseUrl(req);
     const invoice = await provider.createInvoice({
