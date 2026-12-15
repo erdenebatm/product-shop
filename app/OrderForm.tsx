@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { deferredFree, freeUnits, promoActive, untilNextFree, type Promo } from "@/lib/promo";
 
@@ -22,8 +22,13 @@ export default function OrderForm({
   available = null,
   promo,
   preorder,
+  size,
+  needSize = false,
 }: {
   productId: string;
+  /** Сонгосон размер (размертэй бүтээгдэхүүнд) */
+  size?: string;
+  needSize?: boolean;
   price: number;
   maxQty: number;
   /** Дээд тоо үлдэгдлээс шалтгаалж байгаа эсэх (мессежид) */
@@ -53,6 +58,14 @@ export default function OrderForm({
     const n = parseInt(digits, 10);
     if (n >= 1) setQty(Math.min(maxQty, n));
   };
+  // Размер солигдож дээд тоо багасвал тоо ширхэгийг тааруулна
+  useEffect(() => {
+    if (qty > maxQty) {
+      setQty(Math.max(1, maxQty));
+      setText(String(Math.max(1, maxQty)));
+    }
+    setLimitMsg(false);
+  }, [maxQty]); // eslint-disable-line react-hooks/exhaustive-deps
   const free = freeUnits(qty, promo);
   const later = preorder ? 0 : deferredFree(qty, available, promo);
   const need = untilNextFree(qty, promo);
@@ -60,6 +73,11 @@ export default function OrderForm({
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError("");
+    if (needSize && !size) {
+      setError("Размераа сонгоно уу");
+      document.querySelector(".size-pick")?.scrollIntoView({ behavior: "smooth", block: "center" });
+      return;
+    }
     setLoading(true);
     const f = new FormData(e.currentTarget);
     try {
@@ -71,6 +89,7 @@ export default function OrderForm({
           quantity: qty,
           preorder: !!preorder,
           productId,
+          size: size || undefined,
         }),
       });
       const j = await res.json();

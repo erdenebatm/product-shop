@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { db } from "@/lib/db";
 import { setSetting } from "@/lib/settings";
-import { consumeStock, restoreStock, setStock } from "@/lib/stock";
+import { consumeStock, pruneSizeStock, restoreStock, setSizeStock, setStock } from "@/lib/stock";
 import type { Order } from "@/lib/db";
 import { del } from "@vercel/blob";
 import {
@@ -50,6 +50,21 @@ export async function saveProduct(form: FormData) {
     redirect(back + "?e=" + encodeURIComponent("Хуучин үнэ буруу байна"));
 
   const media = parseMedia(str(form, "media", 20000));
+
+  // Размер: нэр бүр давтагдахгүй, хоосон биш (30 хүртэл)
+  const sizesOn = form.get("sizesOn") === "on";
+  const names = form.getAll("sizeName").map((v) => String(v).trim().slice(0, 20));
+  const stocks = form.getAll("sizeStock").map((v) => String(v).replace(/[\s,]/g, ""));
+  const origs = form.getAll("sizeStockOrig").map((v) => String(v));
+  const sizeRows: { name: string; stock: string; orig: string }[] = [];
+  if (sizesOn) {
+    names.forEach((name, i) => {
+      if (name && !sizeRows.some((r) => r.name.toLowerCase() === name.toLowerCase()) && sizeRows.length < 30)
+        sizeRows.push({ name, stock: stocks[i] ?? "", orig: origs[i] ?? "" });
+    });
+  }
+  if (sizesOn && sizeRows.length === 0) redirect(back + "?e=" + encodeURIComponent("Дор хаяж нэг размер оруулна уу"));
+
   const next: Product = {
     name,
     tagline: str(form, "tagline", 200),
@@ -67,6 +82,7 @@ export async function saveProduct(form: FormData) {
     active: form.get("active") === "on",
     preorderEnabled: form.get("preorderEnabled") === "on",
     preorderNote: str(form, "preorderNote", 80),
+    sizes: sizeRows.map((r) => r.name),
     ...(form.get("promoOn") === "on"
       ? { promoBuy: clampInt(str(form, "promoBuy"), 1, 99, 2), promoFree: clampInt(str(form, "promoFree"), 1, 99, 1) }
       : { promoBuy: 0, promoFree: 0 }),
@@ -74,10 +90,20 @@ export async function saveProduct(form: FormData) {
   await saveProductRow(id, next, form.get("placement") === "home" ? "home" : "other");
 
   // Үлдэгдэл: зөвхөн админ утгыг өөрчилсөн үед хадгална (энэ хооронд төлбөрөөр хасагдсаныг дарж бичихгүй)
-  const stockRaw = str(form, "stock", 12).replace(/[\s,]/g, "");
-  if (stockRaw !== str(form, "stockOrig", 12)) {
-    const n = Math.round(Number(stockRaw));
-    await setStock(id, stockRaw === "" ? null : Number.isFinite(n) ? Math.max(0, Math.min(n, 1_000_000)) : null);
+  const parseStock = (raw: string) => {
+    const n = Math.round(Number(raw));
+    return raw === "" ? null : Number.isFinite(n) ? Math.max(0, Math.min(n, 1_000_000)) : null;
+  };
+  if (sizesOn) {
+    for (const r of sizeRows) {
+      // Шинэ размер (orig байхгүй) эсвэл утга өөрчлөгдсөн бол хадгална
+      const isNew = !(prev!.sizes || []).includes(r.name);
+      if (isNew || r.stock !== r.orig) await setSizeStock(id, r.name, parseStock(r.stock));
+    }
+    await pruneSizeStock(id, sizeRows.map((r) => r.name));
+  } else {
+    const stockRaw = str(form, "stock", 12).replace(/[\s,]/g, "");
+    if (stockRaw !== str(form, "stockOrig", 12)) await setStock(id, parseStock(stockRaw));
   }
 
   // Энэ бүтээгдэхүүнээс хасагдсан зураг, бичлэгийг л цэвэрлэнэ (бусад бүтээгдэхүүнийхэд хүрэхгүй)
@@ -189,7 +215,7 @@ export async function setFulfillment(form: FormData) {
                   WHERE id = ${id} AND status = 'paid' AND delivered_at IS NULL
                   RETURNING *, (shipped_at = delivered_at) AS first_ship`) as (Order & { first_ship?: boolean })[];
     const o = rows[0];
-    if (o?.is_preorder && o.product_id && (step === "ship" || o.first_ship)) await consumeStock(o.product_id, units(o));
+    if (o?.is_preorder && o.product_id && (step === "ship" || o.first_ship)) await consumeStock(o.product_id, units(o), o.size);
   } else if (step === "undo") {
     const before = (await sql`SELECT * FROM orders WHERE id = ${id}`) as Order[];
     await sql`UPDATE orders SET
@@ -198,7 +224,7 @@ export async function setFulfillment(form: FormData) {
       WHERE id = ${id}`;
     // Урьдчилсан захиалгыг "хүргэлтэнд гарсан" → "хүргэх" болгоход нөөцийг буцаана
     const b = before[0];
-    if (b?.is_preorder && b.product_id && b.shipped_at && !b.delivered_at) await restoreStock(b.product_id, units(b));
+    if (b?.is_preorder && b.product_id && b.shipped_at && !b.delivered_at) await restoreStock(b.product_id, units(b), b.size);
   }
   revalidatePath("/", "layout");
   redirect(back.startsWith("/admin") ? back : "/admin/orders");
@@ -212,12 +238,12 @@ export async function setGift(form: FormData) {
   const sql = await db();
   if (form.get("on") === "1") {
     const r = (await sql`UPDATE orders SET gift_sent_at = now()
-      WHERE id = ${id} AND status = 'paid' AND free_later > 0 AND gift_sent_at IS NULL RETURNING free_later, product_id`) as { free_later: number; product_id: string | null }[];
-    if (r[0]?.product_id) await consumeStock(r[0].product_id, r[0].free_later);
+      WHERE id = ${id} AND status = 'paid' AND free_later > 0 AND gift_sent_at IS NULL RETURNING free_later, product_id, size`) as { free_later: number; product_id: string | null; size: string | null }[];
+    if (r[0]?.product_id) await consumeStock(r[0].product_id, r[0].free_later, r[0].size);
   } else {
     const r = (await sql`UPDATE orders SET gift_sent_at = NULL
-      WHERE id = ${id} AND gift_sent_at IS NOT NULL RETURNING free_later, product_id`) as { free_later: number; product_id: string | null }[];
-    if (r[0]?.product_id) await restoreStock(r[0].product_id, r[0].free_later);
+      WHERE id = ${id} AND gift_sent_at IS NOT NULL RETURNING free_later, product_id, size`) as { free_later: number; product_id: string | null; size: string | null }[];
+    if (r[0]?.product_id) await restoreStock(r[0].product_id, r[0].free_later, r[0].size);
   }
   revalidatePath("/", "layout");
   redirect(back.startsWith("/admin") ? back : "/admin/orders");

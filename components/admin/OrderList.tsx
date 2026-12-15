@@ -39,7 +39,7 @@ export function OrderList({ rows, back, showActions = true }: { rows: Order[]; b
                   <td className="nowrap"><a href={`tel:${o.phone}`} className="adm-strong">{o.phone}</a></td>
                   <td className="addr">{o.address || (st !== "pending" ? <NoAddress /> : <span className="adm-muted">—</span>)}</td>
                   <td>
-                    <div className="adm-pname">{o.product_name}</div>
+                    <div className="adm-pname">{o.product_name}{o.size && <span className="adm-size">{o.size}</span>}</div>
                     <span className="nowrap"><Qty o={o} /></span>
                     {o.free_later > 0 && o.status === "paid" && <div style={{ marginTop: 4 }}><GiftTag o={o} /></div>}
                   </td>
@@ -75,7 +75,7 @@ export function OrderList({ rows, back, showActions = true }: { rows: Order[]; b
                 {o.address ? <>📍 {o.address}</> : st !== "pending" ? <NoAddress /> : <span className="adm-muted small">Төлбөр хийгдээгүй</span>}
               </div>
               <div className="adm-ocard-meta">
-                <span><span className="adm-pname">{o.product_name}</span> · <Qty o={o} /></span>
+                <span><span className="adm-pname">{o.product_name}</span>{o.size && <span className="adm-size">{o.size}</span>} · <Qty o={o} /></span>
                 <b>{formatMNT(o.amount)}</b>
               </div>
               <GiftTag o={o} />

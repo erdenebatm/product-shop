@@ -27,7 +27,8 @@ export default async function ProductsAdmin({ searchParams }: { searchParams: Pr
           <div className="adm-prow-meta">
             <b>{formatMNT(p.price)}</b>
             {!p.active && <span className="adm-badge cancelled">Нуусан</span>}
-            {p.stock !== null && (
+            {p.sizes.length > 0 && <span className="adm-badge shipped">Размер: {p.sizes.join(" · ")}</span>}
+            {p.sizes.length === 0 && p.stock !== null && (
               <span className={`adm-badge ${p.stock <= 0 ? "noaddr" : p.stock <= 5 ? "paid" : "shipped"}`}>
                 {p.stock <= 0 ? "Дууссан" : `Үлдэгдэл ${p.stock}`}
               </span>

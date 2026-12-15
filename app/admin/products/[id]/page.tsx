@@ -3,7 +3,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { requireAdmin } from "@/lib/admin-auth";
 import { getProductById } from "@/lib/product";
-import { reservedUnits } from "@/lib/stock";
+import { reservedBySize } from "@/lib/stock";
 import { AdminShell } from "@/components/admin/ui";
 import { ProductForm } from "@/components/admin/ProductForm";
 
@@ -21,7 +21,8 @@ export default async function EditProduct({
   const [{ id }, { m, e }] = await Promise.all([params, searchParams]);
   const product = await getProductById(id);
   if (!product) notFound();
-  const reserved = await reservedUnits(id);
+  const bySize = await reservedBySize(id);
+  const reserved = bySize[""] ?? 0;
   const flash = m === "saved" ? "Хадгаллаа. Сайт дээр шууд шинэчлэгдсэн." : m === "new" ? "Шинэ бүтээгдэхүүн үүслээ. Мэдээллээ оруулаад Хадгална уу." : null;
   return (
     <AdminShell
@@ -35,6 +36,7 @@ export default async function EditProduct({
         product={product}
         stock={product.stock}
         reserved={reserved}
+        reservedBySize={bySize}
         blobEnabled={!!process.env.BLOB_READ_WRITE_TOKEN}
       />
     </AdminShell>

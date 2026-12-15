@@ -6,6 +6,7 @@ import { getAvailable } from "@/lib/stock";
 import Gallery from "./Gallery";
 import NoSave from "./NoSave";
 import OrderForm from "./OrderForm";
+import SizedOrderForm from "./SizedOrderForm";
 
 /**
  * Бүтээгдэхүүний хуудасны агуулга (нүүр хуудас ба /p/[slug] хоёулаа ашиглана).
@@ -22,8 +23,13 @@ export default async function ProductView({
   variant: "home" | "product";
   otherCount: number;
 }) {
+  const sized = product.sizes.length > 0;
   const avail = await getAvailable(product);
-  const stock = avail.available;
+  const sizeOpts = sized
+    ? await Promise.all(product.sizes.map(async (name) => ({ name, available: (await getAvailable(product, name)).available })))
+    : [];
+  const allSizesOut = sized && sizeOpts.every((s) => s.available !== null && s.available < 1);
+  const stock = sized ? null : avail.available;
   const promo = { buy: product.promoBuy, free: product.promoFree };
   const baseMax = effectiveMaxQty(product.maxQty, promo);
   const maxQty = maxPaidForStock(baseMax, stock, promo);
@@ -85,6 +91,20 @@ export default async function ProductView({
           )}
           {!product.active ? (
             <p className="soldout">Одоогоор захиалга авахгүй байна. Удахгүй дахин нээгдэнэ.</p>
+          ) : sized ? (
+            allSizesOut && !product.preorderEnabled ? (
+              <p className="soldout">Уучлаарай, бүх размер дууссан байна. Удахгүй дахин нийлүүлнэ.</p>
+            ) : (
+              <SizedOrderForm
+                productId={product.id}
+                price={product.price}
+                baseMax={baseMax}
+                promo={promo}
+                preorderEnabled={product.preorderEnabled}
+                preorderNote={product.preorderNote}
+                sizes={sizeOpts}
+              />
+            )
           ) : preorder ? (
             <OrderForm productId={product.id} price={product.price} maxQty={baseMax} promo={promo} preorder={{ note: product.preorderNote }} />
           ) : soldOut ? (

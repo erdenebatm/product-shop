@@ -5,7 +5,7 @@ import Link from "next/link";
 import { customerLabel, type OrderState } from "@/lib/fulfillment";
 
 type Row = {
-  id: string; no: string; createdAt: string; product: string | null; quantity: number; free: number;
+  id: string; no: string; createdAt: string; product: string | null; quantity: number; free: number; size: string | null;
   amount: number; state: OrderState; hasAddress: boolean; preorder: boolean; giftLater: number; giftSent: boolean;
   paidAt: string | null; shippedAt: string | null; deliveredAt: string | null;
 };
@@ -55,7 +55,7 @@ function OrderCard({ o, contactPhone, link }: { o: Row; contactPhone: string; li
       </header>
       <div className="tcard-prod">
         <span>
-          {o.product} × {o.quantity}
+          {o.product}{o.size ? ` · ${o.size}` : ""} × {o.quantity}
           {o.free > 0 && <span className="tcard-free">+{o.free} үнэгүй</span>}
         </span>
         <b>{fmt(o.amount)}</b>

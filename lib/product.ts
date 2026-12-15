@@ -24,6 +24,8 @@ export type Product = {
   /** Нөөц дуусахад урьдчилан захиалга авах эсэх, ирэх хугацааны тайлбар */
   preorderEnabled: boolean;
   preorderNote: string;
+  /** Размерууд (хоосон = размергүй, ерөнхий тоо ширхэгээр) */
+  sizes: string[];
 };
 
 export type Shop = { shopName: string; contactPhone: string; notifyEmail: string; emailFrom: string };
@@ -43,6 +45,7 @@ const defaults: Product = {
   promoFree: 1,
   preorderEnabled: true,
   preorderNote: "",
+  sizes: [],
 };
 
 function normalize(p: Partial<Product>): Product {
@@ -60,11 +63,16 @@ export type ProductRow = Product & {
   slug: string;
   placement: Placement;
   sort: number;
-  /** Үлдэгдэл (null = хязгааргүй) */
+  /** Үлдэгдэл (null = хязгааргүй). Размертэй бол ашиглахгүй */
   stock: number | null;
+  /** Размер бүрийн үлдэгдэл (байхгүй/null = хязгааргүй) */
+  sizeStock: Record<string, number | null>;
 };
 
-type DbRow = { id: string; slug: string; placement: string; sort: number; stock: number | null; data: Partial<Product> };
+type DbRow = {
+  id: string; slug: string; placement: string; sort: number; stock: number | null;
+  size_stock: Record<string, number | null> | null; data: Partial<Product>;
+};
 
 const fromRow = (r: DbRow): ProductRow => ({
   ...normalize(r.data),
@@ -73,6 +81,7 @@ const fromRow = (r: DbRow): ProductRow => ({
   placement: r.placement === "home" ? "home" : "other",
   sort: r.sort,
   stock: r.stock,
+  sizeStock: r.size_stock || {},
 });
 
 /** Бүх (устгаагүй) бүтээгдэхүүн: нүүр хуудасных эхэндээ, дараа нь эрэмбээр */
@@ -80,7 +89,7 @@ export const listProducts = cache(async (): Promise<ProductRow[]> => {
   try {
     const sql = await db();
     const rows = (await sql`
-      SELECT id, slug, placement, sort, stock, data FROM products
+      SELECT id, slug, placement, sort, stock, size_stock, data FROM products
       WHERE NOT deleted ORDER BY (placement = 'home') DESC, sort, created_at`) as DbRow[];
     return rows.map(fromRow);
   } catch (e) {

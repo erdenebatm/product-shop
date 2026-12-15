@@ -24,6 +24,8 @@ export type Order = {
   free_later: number;
   gift_sent_at: string | null;
   product_id: string | null;
+  /** Сонгосон размер (размергүй бүтээгдэхүүнд null) */
+  size: string | null;
   unit_price: number;
   amount: number;
   status: "pending" | "paid" | "cancelled";
@@ -52,7 +54,7 @@ export function newProductId() {
 }
 
 // Хүснэгтийн бүтэц өөрчлөгдөх бүрт нэмэгдүүлнэ. Таарч байвал DDL-ийг алгасна (1 query).
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 
 // Компьютергүй ажиллах тул migration-г код өөрөө анх удаа ажиллахдаа хийнэ.
 export function ensureSchema() {
@@ -123,6 +125,9 @@ export function ensureSchema() {
           updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
         )`;
       await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS product_id TEXT`;
+      // v10: размер
+      await sql`ALTER TABLE products ADD COLUMN IF NOT EXISTS size_stock JSONB NOT NULL DEFAULT '{}'::jsonb`;
+      await sql`ALTER TABLE orders ADD COLUMN IF NOT EXISTS size TEXT`;
       await sql`CREATE INDEX IF NOT EXISTS orders_product_idx ON orders (product_id)`;
       // Өмнөх ганц бүтээгдэхүүнийг (settings.product + settings.stock) нүүр хуудасны бүтээгдэхүүн болгон шилжүүлнэ
       const cnt = (await sql`SELECT count(*)::int AS n FROM products`) as { n: number }[];
@@ -166,7 +171,7 @@ export async function markPaid(id: string): Promise<boolean> {
   const sql = await db();
   const rows = (await sql`
     UPDATE orders SET status = 'paid', paid_at = now() WHERE id = ${id} AND status = 'pending'
-    RETURNING quantity, free_qty, is_preorder, free_later, product_id`) as { quantity: number; free_qty: number; is_preorder: boolean; free_later: number; product_id: string | null }[];
+    RETURNING quantity, free_qty, is_preorder, free_later, product_id, size`) as { quantity: number; free_qty: number; is_preorder: boolean; free_later: number; product_id: string | null; size: string | null }[];
   if (!rows.length) return false;
   // Урьдчилсан захиалга нөөцөөс одоо хасагдахгүй — хүргэлтэнд гаргах үед хасагдана
   if (rows[0].is_preorder) return true;
@@ -175,7 +180,7 @@ export async function markPaid(id: string): Promise<boolean> {
     const { consumeStock } = await import("./stock");
     // Дараа хүргэх бэлгийг одоо хасахгүй (нөөц ирж "Бэлэг хүргэсэн" болгоход хасна)
     const r = rows[0];
-    const left = r.product_id ? await consumeStock(r.product_id, r.quantity + (r.free_qty || 0) - (r.free_later || 0)) : null;
+    const left = r.product_id ? await consumeStock(r.product_id, r.quantity + (r.free_qty || 0) - (r.free_later || 0), r.size) : null;
     if (left !== null) {
       const { revalidatePath } = await import("next/cache");
       revalidatePath("/", "layout");

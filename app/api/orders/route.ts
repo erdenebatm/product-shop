@@ -27,6 +27,12 @@ export async function POST(req: Request) {
   const product = typeof body.productId === "string" && body.productId ? await getProductById(body.productId) : await getHomeProduct();
   if (!product) return NextResponse.json({ error: "Бүтээгдэхүүн олдсонгүй" }, { status: 404 });
   if (!product.active) return NextResponse.json({ error: "Одоогоор захиалга авахгүй байна" }, { status: 400 });
+  // Размертэй бүтээгдэхүүнд размер заавал
+  let size: string | null = null;
+  if (product.sizes.length) {
+    size = typeof body.size === "string" ? body.size.trim() : "";
+    if (!size || !product.sizes.includes(size)) return NextResponse.json({ error: "Размераа сонгоно уу" }, { status: 400 });
+  }
 
   if (!/^\+?\d{8,12}$/.test(phone)) return NextResponse.json({ error: "Утасны дугаар буруу байна" }, { status: 400 });
   const maxQty = effectiveMaxQty(product.maxQty, { buy: product.promoBuy, free: product.promoFree });
@@ -38,7 +44,7 @@ export async function POST(req: Request) {
   const amount = unitPrice * quantity;
   const freeQty = freeUnits(quantity, { buy: product.promoBuy, free: product.promoFree });
   // Нөөц: урьдчилсан захиалгад хуваарилснаас бусдыг л зарна
-  const { available } = await getAvailable(product);
+  const { available } = await getAvailable(product, size);
   let isPreorder = false;
   let freeLater = 0;
   if (available !== null && quantity <= available) {
@@ -46,7 +52,7 @@ export async function POST(req: Request) {
     freeLater = deferredFree(quantity, available, { buy: product.promoBuy, free: product.promoFree });
   } else if (available !== null) {
     if (available > 0) {
-      return NextResponse.json({ error: `Үлдэгдэл хүрэлцэхгүй байна: ${available} ширхэг үлдсэн` }, { status: 409 });
+      return NextResponse.json({ error: `Үлдэгдэл хүрэлцэхгүй байна: ${size ? `${size} размер ` : ""}${available} ширхэг үлдсэн` }, { status: 409 });
     }
     // Нөөц бүрэн дууссан: худалдан авагч урьдчилсан захиалгыг зөвшөөрсөн бол л авна
     if (!product.preorderEnabled) return NextResponse.json({ error: "Уучлаарай, бүтээгдэхүүн дууссан байна" }, { status: 409 });
@@ -60,14 +66,14 @@ export async function POST(req: Request) {
   try {
     const sql = await db();
     await sql`
-      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name, is_preorder, free_later, product_id)
-      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name}, ${isPreorder}, ${freeLater}, ${product.id})`;
+      INSERT INTO orders (id, phone, quantity, free_qty, unit_price, amount, provider, product_name, is_preorder, free_later, product_id, size)
+      VALUES (${id}, ${phone}, ${quantity}, ${freeQty}, ${unitPrice}, ${amount}, ${provider.name}, ${product.name}, ${isPreorder}, ${freeLater}, ${product.id}, ${size})`;
 
     const base = baseUrl(req);
     const invoice = await provider.createInvoice({
       orderId: id,
       amount,
-      description: `${isPreorder ? "Urid " : ""}${product.name} x${quantity}${freeQty ? ` +${freeQty} unegui` : ""}`.slice(0, 100),
+      description: `${isPreorder ? "Urid " : ""}${product.name}${size ? ` (${size})` : ""} x${quantity}${freeQty ? ` +${freeQty} unegui` : ""}`.slice(0, 100),
       callbackUrl: `${base}/api/payment/callback?order=${id}&t=${callbackToken(id)}`,
       returnUrl: `${base}/order/${id}`,
       customerPhone: phone,

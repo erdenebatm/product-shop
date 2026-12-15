@@ -6,13 +6,27 @@ import { saveProduct } from "@/app/admin/actions";
 import type { ProductRow } from "@/lib/product";
 import { deleteProduct } from "@/app/admin/actions";
 import { MediaManager } from "./MediaManager";
+import { SizeEditor } from "./SizeEditor";
 
 function SaveButton() {
   const { pending } = useFormStatus();
   return <button className="adm-btn" disabled={pending}>{pending ? "Хадгалж байна…" : "Хадгалах"}</button>;
 }
 
-export function ProductForm({ product, stock, reserved, blobEnabled }: { product: ProductRow; stock: number | null; reserved: number; blobEnabled: boolean }) {
+export function ProductForm({
+  product,
+  stock,
+  reserved,
+  reservedBySize = {},
+  blobEnabled,
+}: {
+  product: ProductRow;
+  stock: number | null;
+  reserved: number;
+  reservedBySize?: Record<string, number>;
+  blobEnabled: boolean;
+}) {
+  const [sizesOn, setSizesOn] = useState(product.sizes.length > 0);
   const [price, setPrice] = useState(String(product.price));
   const [promoOn, setPromoOn] = useState(product.promoBuy > 0 && product.promoFree > 0);
   const p = Number(price.replace(/[\s,]/g, ""));
@@ -69,7 +83,12 @@ export function ProductForm({ product, stock, reserved, blobEnabled }: { product
             <span>Давуу талууд <small>(мөр бүрт нэг)</small></span>
             <textarea name="features" defaultValue={product.features.join("\n")} rows={4} className="adm-input" />
           </label>
-          <div className="adm-stock">
+          <label className="adm-check">
+            <input type="checkbox" name="sizesOn" checked={sizesOn} onChange={(e) => setSizesOn(e.target.checked)} />
+            <span>Размертэй<small>Хувцас, гутал гэх мэт: размер бүр өөрийн үлдэгдэлтэй, худалдан авагч размер сонгоно</small></span>
+          </label>
+          {sizesOn && <SizeEditor sizes={product.sizes} sizeStock={product.sizeStock} reserved={reservedBySize} />}
+          <div className="adm-stock" hidden={sizesOn}>
             <label className="adm-field">
               <span>Үлдэгдэл <small>(хоосон = хязгааргүй)</small></span>
               <input name="stock" defaultValue={stock ?? ""} inputMode="numeric" placeholder="Хязгааргүй" className="adm-input" />

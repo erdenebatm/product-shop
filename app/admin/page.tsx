@@ -31,7 +31,7 @@ function MiniList({ rows, empty }: { rows: Order[]; empty: string }) {
             </div>
             <div className="adm-muted adm-clip">{o.address || <NoAddress />}</div>
             <div className="adm-muted small">
-              {dt(o.paid_at)} · {o.quantity} ш{o.free_qty > 0 ? ` +${o.free_qty} үнэгүй` : ""} · {formatMNT(o.amount)}
+              {dt(o.paid_at)} · {o.product_name}{o.size ? ` (${o.size})` : ""} · {o.quantity} ш{o.free_qty > 0 ? ` +${o.free_qty} үнэгүй` : ""} · {formatMNT(o.amount)}
               {o.free_later > 0 && !o.gift_sent_at && <span className="adm-badge gift" style={{ marginLeft: 6 }}>🎁 Бэлэг {o.free_later} хүлээгдэж буй</span>}
             </div>
           </div>
@@ -137,7 +137,8 @@ export default async function Dashboard() {
                       <span className="adm-prow-meta">
                         <b>{formatMNT(p.price)}</b>
                         {!p.active && <span className="adm-badge cancelled">Нуусан</span>}
-                        {p.stock !== null && (
+                        {p.sizes.length > 0 && <span className="adm-badge shipped">{p.sizes.length} размер</span>}
+                        {p.sizes.length === 0 && p.stock !== null && (
                           <span className={`adm-badge ${p.stock <= 0 ? "noaddr" : p.stock <= 5 ? "paid" : "shipped"}`}>
                             {p.stock <= 0 ? "Дууссан" : `Үлдэгдэл ${p.stock}`}
                           </span>

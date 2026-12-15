@@ -31,7 +31,9 @@ export default async function ProductsPage() {
         <div className="plist">
           {list.map((p) => {
             const img = productImage(p);
-            const out = p.stock !== null && p.stock <= 0;
+            const out = p.sizes.length
+              ? p.sizes.every((s) => typeof p.sizeStock[s] === "number" && (p.sizeStock[s] as number) <= 0)
+              : p.stock !== null && p.stock <= 0;
             return (
               <Link key={p.id} href={p.placement === "home" ? "/" : `/p/${p.slug}`} className="pcard">
                 <div className="pcard-img">
@@ -45,6 +47,7 @@ export default async function ProductsPage() {
                 <div className="pcard-body">
                   <div className="pcard-name">{p.name}</div>
                   {p.tagline && <div className="pcard-tag-line">{p.tagline}</div>}
+                  {p.sizes.length > 0 && <div className="pcard-sizes">{p.sizes.slice(0, 6).join(" · ")}{p.sizes.length > 6 ? " …" : ""}</div>}
                   <div className="pcard-price">
                     <b>{formatMNT(p.price)}</b>
                     {p.oldPrice && p.oldPrice > p.price && <s>{formatMNT(p.oldPrice)}</s>}
