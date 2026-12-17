@@ -1,31 +1,26 @@
-# 1 бүтээгдэхүүний захиалгын хуудас
+# Онлайн дэлгүүр (Next.js + Neon + Vercel)
 
-Next.js + Neon (Postgres) + Vercel. Хэрэглэгч нэг хуудсан дээр захиалаад QR / банкны аппаар шууд төлнө.
-Компьютергүйгээр, зөвхөн утас/браузераас GitHub → Vercel → Neon ашиглан байршуулна.
+Утаснаас захиалдаг, QR / банкны аппаар шууд төлдөг жижиг онлайн дэлгүүр. Олон бүтээгдэхүүн, размер, үлдэгдэл,
+урамшуулал (2+1), урьдчилсан захиалга, хүргэлтийн төлөв хяналт, имэйл мэдэгдэлтэй.
 
-## Бүтэц
-| Зам | Үүрэг |
-|---|---|
-| `/` | Бүтээгдэхүүний хуудас + захиалгын форм |
-| `/order/[id]` | QR, банкны холбоос, төлбөрийн төлөв (4 сек тутам шалгана) |
-| `/admin` | Админ: хянах самбар, захиалга (хүргэсэн тэмдэглэх), бүтээгдэхүүн (нэр, үнэ, тайлбар, зураг), тохиргоо. Нууц үг: `ADMIN_PASSWORD` |
-| `/api/payment/callback` | Төлбөрийн провайдерын webhook (гарын үсэгтэй, провайдераас дахин шалгана) |
-| `lib/payments/` | `mock`, `minu`, `qpay` адаптерууд |
+📘 **Бүрэн гарын авлага (технологи, холболт, ажиллах зарчим, өөр төсөлд ашиглах):** [`docs/SHOP-GUIDE.md`](docs/SHOP-GUIDE.md)
 
-Өгөгдлийн сангийн хүснэгт анх ажиллахад автоматаар үүснэ — migration ажиллуулах шаардлагагүй.
-Бүтээгдэхүүний мэдээлэл, зургийг `/admin/product`-оос оруулна (Neon-д хадгалагдана); `PRODUCT_*` env нь зөвхөн анхдагч утга.
+## Стек
+Next.js 16 · React 19 · TypeScript · Neon Postgres · Vercel (+ Blob) · MinuPay / QPay · Resend
 
-## Байршуулах (утаснаас)
-1. **Vercel** (vercel.com) → GitHub-аар нэвтрэх → **Add New → Project** → энэ repo-г **Import** → **Deploy**.
-2. Project → **Storage** → **Create Database → Neon** → энэ project-д **Connect**. (`DATABASE_URL` автоматаар нэмэгдэнэ.)
-3. Project → **Settings → Environment Variables** — `.env.example`-д байгаа утгуудыг нэмнэ.
-   Хамгийн багадаа: `ADMIN_PASSWORD`, `CALLBACK_SECRET`, `PRODUCT_NAME`, `PRODUCT_PRICE`.
-4. **Deployments → ⋯ → Redeploy** (env өөрчилсөн болгонд).
-5. Сайтаа нээж туршилтын захиалга хийнэ (`PAYMENT_PROVIDER=mock`), `/admin` дээр харагдаж байгаа эсэхийг шалгана.
+## Ажиллуулах
+```bash
+npm install
+cp .env.example .env.local   # утгуудыг бөглөнө (хэзээ ч commit хийхгүй)
+npm run dev
+```
+`DATABASE_URL`-д Neon-ий **branch** (бодит өгөгдлийн хуулбар) ашиглах нь аюулгүй. Хүснэгтүүд анх ажиллахад автоматаар үүснэ.
+`PAYMENT_PROVIDER=mock` үед жинхэнэ төлбөргүйгээр туршиж болно.
 
-## Жинхэнэ төлбөр асаах
-- **MinuPay (mydata.mn-тэй ижил):** `MINUPAY_USERNAME`, `MINUPAY_PASSWORD`, `MINUPAY_MERCHANT_CODE`-ийг
-  тохируулахад автоматаар асна (`PAYMENT_PROVIDER` заах шаардлагагүй).
-- **QPay:** `QPAY_USERNAME`, `QPAY_PASSWORD`, `QPAY_INVOICE_CODE`-ийг тохируулаад `PAYMENT_PROVIDER=qpay`.
+## Байршуулах
+GitHub → Vercel (Import) → Storage: Neon (+ Blob) → Environment Variables → Redeploy. Дэлгэрэнгүйг гарын авлагын §13-аас үз.
 
-⚠️ `PAYMENT_PROVIDER=mock` гэж тохируулсан бол жинхэнэ борлуулалтын өмнө устгаж эсвэл сольж, redeploy хийнэ үү.
+## Админ
+`/admin` — нууц үг: `ADMIN_PASSWORD`. Хянах самбар, захиалга (ангиллаар, хүргэлтийн товчтой), бүтээгдэхүүн, тохиргоо.
+
+⚠️ Нууц утгуудыг (төлбөрийн нэвтрэх мэдээлэл, нууц үг, API түлхүүр) repo-д **хэзээ ч** бүү оруул — зөвхөн Vercel-ийн Environment Variables-д.
