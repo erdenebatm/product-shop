@@ -5,6 +5,8 @@
 
 📘 **Бүрэн гарын авлага (технологи, холболт, ажиллах зарчим, өөр төсөлд ашиглах):** [`docs/SHOP-GUIDE.md`](docs/SHOP-GUIDE.md)
 
+🛠 **Админы заавар (бүтээгдэхүүн, үлдэгдэл, размер, урамшуулал, урьдчилсан захиалга):** [`docs/ADMIN-GUIDE.md`](docs/ADMIN-GUIDE.md)
+
 ## Стек
 Next.js 16 · React 19 · TypeScript · Neon Postgres · Vercel (+ Blob) · MinuPay / QPay · Resend
 
