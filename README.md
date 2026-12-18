@@ -7,6 +7,8 @@
 
 🛠 **Админы заавар (бүтээгдэхүүн, үлдэгдэл, размер, урамшуулал, урьдчилсан захиалга):** [`docs/ADMIN-GUIDE.md`](docs/ADMIN-GUIDE.md)
 
+🎨 **Дизайны гарын авлага (өнгө, фонт, компонент, утасны хэв маяг — өөр төсөлд ашиглах):** [`docs/DESIGN-GUIDE.md`](docs/DESIGN-GUIDE.md)
+
 ## Стек
 Next.js 16 · React 19 · TypeScript · Neon Postgres · Vercel (+ Blob) · MinuPay / QPay · Resend
 
